@@ -3,7 +3,14 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@supabase/supabase-js'
-import { generateVerificationToken, getTokenExpirationTime, sendVerificationEmail } from '@/lib/email/emailService'
+import { sendVerificationCodeEmail } from '@/lib/email/emailService'
+import {
+  CODE_TTL_MINUTES,
+  generateVerificationCode,
+  getCodeExpirationTime,
+  hashVerificationCode,
+  isManualVerificationAllowed,
+} from '@/lib/email/verificationCode'
 
 async function createAdminClient() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -45,10 +52,6 @@ export async function signUp(formData: FormData) {
     }
     const userRole = adminCode && adminCode === SECRET_ADMIN_PASS ? 'admin' : 'staff';
 
-    // Generate verification token
-    const verificationToken = generateVerificationToken();
-    const tokenExpiresAt = getTokenExpirationTime();
-
     try {
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email: email.trim(),
@@ -61,6 +64,10 @@ export async function signUp(formData: FormData) {
         console.error('Auth creation error:', authError)
         return { success: false, error: authError?.message || "Authentication registration failed" }
       }
+
+      // 6-digit verification code. Only a keyed hash is stored in the database.
+      const verificationCode = generateVerificationCode();
+      const codeHash = hashVerificationCode(authData.user.id, verificationCode);
 
       // Get the highest unique_id_number to continue the sequence
       const { data: existingProfiles, error: fetchError } = await supabase
@@ -89,8 +96,10 @@ export async function signUp(formData: FormData) {
           unique_id_number: unique_id_number,
           role: userRole,
           email_verified: false, // Set email as not verified initially
-          email_verification_token: verificationToken,
-          email_verification_token_expires_at: tokenExpiresAt.toISOString()
+          email_verification_code_hash: codeHash,
+          email_verification_code_expires_at: getCodeExpirationTime().toISOString(),
+          email_verification_attempts: 0,
+          email_verification_last_sent_at: new Date().toISOString()
         })
         .select()
 
@@ -106,20 +115,26 @@ export async function signUp(formData: FormData) {
         return { success: false, error: `Profile creation failed: ${profileError.message}` }
       }
 
-      // Send verification email
-      const emailResult = await sendVerificationEmail(email.trim(), first_name, verificationToken);
-      if (!emailResult.success) {
-        console.warn('Email send warning:', emailResult.message);
+      // Email the code
+      const emailResult = await sendVerificationCodeEmail(
+        email.trim(),
+        first_name,
+        verificationCode,
+        CODE_TTL_MINUTES
+      );
+
+      if (!emailResult.delivered) {
+        console.warn('Verification email not delivered:', emailResult.message);
       }
 
-      // Only hand the token to the browser as a fallback when the email did NOT go out
-      // (otherwise anyone could verify an address they don't own).
-      const emailDelivered = emailResult.success && !!process.env.RESEND_API_KEY
+      // The code only goes to the browser when the email could NOT be delivered AND
+      // demo mode is explicitly enabled (ALLOW_MANUAL_VERIFICATION=true).
+      const showFallback = !emailResult.delivered && isManualVerificationAllowed();
       return {
         success: true,
         error: null,
-        verification_sent: emailDelivered,
-        verification_token: emailDelivered ? null : verificationToken,
+        verification_sent: emailResult.delivered,
+        fallback_code: showFallback ? verificationCode : null,
       }
     } catch (error) {
       console.error('Registration process error:', error)

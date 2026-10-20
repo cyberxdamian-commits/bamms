@@ -65,7 +65,9 @@ export async function login(formData: FormData) {
     if (!profile.email_verified) {
       return { 
         success: false, 
-        error: "Please verify your email address before logging in. Check your inbox for the verification link."
+        error: "Please verify your email address before logging in. Enter the 6-digit code we emailed you.",
+        needsVerification: true,
+        email: email.trim()
       }
     }
 

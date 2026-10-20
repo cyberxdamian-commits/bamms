@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { signUp } from './action'
-import { login } from '../login/action'
+import VerifyCodeForm from './VerifyCodeForm'
 import { useRouter } from 'next/navigation'
 
 export default function RegisterPage() {
@@ -11,11 +11,9 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
-  const [verificationToken, setVerificationToken] = useState<string | null>(null)
+  const [fallbackCode, setFallbackCode] = useState<string | null>(null)
   const [showAdminCode, setShowAdminCode] = useState(false)
   const [registeredPassword, setRegisteredPassword] = useState<string | null>(null)
-  const [verifying, setVerifying] = useState(false)
-  const [verifyError, setVerifyError] = useState<string | null>(null)
   const router = useRouter()
 
   // This fixes the TypeScript "action" error
@@ -31,7 +29,7 @@ export default function RegisterPage() {
       setSuccess(true)
       setRegisteredEmail(email)
       setRegisteredPassword(password)
-      setVerificationToken(result.verification_token || null)
+      setFallbackCode(result.fallback_code || null)
       setLoading(false)
     } else {
       setError(result?.error || "Something went wrong")
@@ -39,123 +37,21 @@ export default function RegisterPage() {
     }
   }
 
-  // Verify with the token, then sign the user in and go straight to their dashboard
-  async function handleManualVerify() {
-    if (!verificationToken) return
-    setVerifying(true)
-    setVerifyError(null)
-    try {
-      const res = await fetch(`/api/verify-email?token=${encodeURIComponent(verificationToken)}`)
-      const data = await res.json()
-      if (!data.success) {
-        setVerifyError(data.error || 'Verification failed. Please try again.')
-        return
-      }
-
-      if (registeredEmail && registeredPassword) {
-        const fd = new FormData()
-        fd.set('email', registeredEmail)
-        fd.set('password', registeredPassword)
-        const result = await login(fd)
-        if (result && 'redirectUrl' in result && result.redirectUrl) {
-          router.push(result.redirectUrl)
-          return
-        }
-      }
-      // Auto sign-in not possible -> fall back to the login page
-      router.push('/login?verified=true')
-    } catch (err) {
-      console.error(err)
-      setVerifyError('Something went wrong while verifying. Please try again.')
-    } finally {
-      setVerifying(false)
-    }
-  }
-
-  if (success) {
+  if (success && registeredEmail) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#1A4480] via-[#1a3a60] to-[#0f2344] flex items-center justify-center p-4 font-sans">
-        <div className="bg-white/10 backdrop-blur-md p-8 rounded-3xl shadow-2xl w-full max-w-md border border-white/20 text-center transition-all">
-          <div className="text-center">
-            <div className="mb-4">
-              <svg
-                className="w-16 h-16 mx-auto text-green-500"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-            </div>
-            <h2 className="text-2xl font-black text-white text-center uppercase mb-4">
-              Account Created!
-            </h2>
-            <p className="text-blue-100 mb-4">
-              We&apos;ve sent a verification email to:
-            </p>
-            <p className="text-blue-200 font-bold mb-6 break-all">{registeredEmail}</p>
-            <div className="bg-blue-600/20 border border-blue-400/30 p-4 rounded-lg mb-6">
-              <p className="text-blue-100 text-sm">
-                Please click the link in the email to verify your address. The link will expire in 24 hours.
-              </p>
-            </div>
-            
-            {verificationToken && (
-              <details className="mb-6 p-3 bg-blue-900/30 border border-blue-400/20 rounded-lg">
-                <summary className="text-blue-100 text-xs cursor-pointer font-semibold hover:text-blue-50">
-                  ⚠️ Didn&apos;t receive email? Click here for manual verification
-                </summary>
-                <div className="mt-3 pt-3 border-t border-blue-400/20">
-                  <p className="text-blue-200 text-xs mb-2">
-                    Copy and paste this link in your browser:
-                  </p>
-                  <div className="bg-[#1A4480] p-2 rounded border border-blue-400/30 mb-3">
-                    <code className="text-blue-300 text-xs break-all">
-                      {`${window.location.origin}/verify-email?token=${verificationToken}`}
-                    </code>
-                  </div>
-                  <button
-                    onClick={handleManualVerify}
-                    disabled={verifying}
-                    className="w-full text-xs bg-blue-600 hover:bg-blue-500 text-white py-2 rounded font-bold transition-all disabled:opacity-50"
-                  >
-                    {verifying ? 'Verifying...' : 'Verify Email Now'}
-                  </button>
-                  {verifyError && (
-                    <p className="mt-2 text-red-300 text-xs font-bold">{verifyError}</p>
-                  )}
-                </div>
-              </details>
-            )}
-            
-            <p className="text-blue-200 text-xs mb-6">
-              Once verified, you&apos;ll be able to log in to the system.
-            </p>
-            <button
-              onClick={() => router.push('/login')}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white py-3 rounded-xl font-bold uppercase tracking-widest transition-all"
-            >
-              Go to Login
-            </button>
-            <button
-              onClick={() => {
-                setSuccess(false)
-                setRegisteredEmail(null)
-                setRegisteredPassword(null)
-                setVerificationToken(null)
-                setVerifyError(null)
-              }}
-              className="w-full mt-3 bg-blue-600/50 hover:bg-blue-600 text-white py-3 rounded-xl font-bold uppercase tracking-widest transition-all"
-            >
-              Register Another Account
-            </button>
-          </div>
-        </div>
+        <VerifyCodeForm
+          email={registeredEmail}
+          password={registeredPassword}
+          initialFallbackCode={fallbackCode}
+          initialCooldown={60}
+          onBack={() => {
+            setSuccess(false)
+            setRegisteredEmail(null)
+            setRegisteredPassword(null)
+            setFallbackCode(null)
+          }}
+        />
       </div>
     )
   }

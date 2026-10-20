@@ -3,11 +3,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 export async function updateSession(request: NextRequest) {
   // Public routes that don't need authentication
-  const publicRoutes = ['/', '/login', '/register', '/verify-email', '/about', '/kiosk']
+  const publicRoutes = ['/', '/login', '/register', '/verify-email', '/verify-code', '/about', '/kiosk']
   const pathname = request.nextUrl.pathname
 
   // Skip auth check for public routes
-  if (publicRoutes.includes(pathname) || pathname.startsWith('/verify-email')) {
+  if (publicRoutes.includes(pathname) || pathname.startsWith('/verify-email') || pathname.startsWith('/verify-code')) {
     return NextResponse.next({
       request,
     })

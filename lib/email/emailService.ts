@@ -169,3 +169,100 @@ function generateVerificationEmailHTML(firstName: string, verificationUrl: strin
     </html>
   `;
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Send the 6-digit verification code.
+ * `delivered` is true ONLY when Resend actually accepted the message.
+ */
+export async function sendVerificationCodeEmail(
+  email: string,
+  firstName: string,
+  code: string,
+  ttlMinutes: number
+): Promise<{ success: boolean; delivered: boolean; message: string }> {
+  if (!process.env.RESEND_API_KEY) {
+    return {
+      success: false,
+      delivered: false,
+      message: 'Email service is not configured (RESEND_API_KEY is missing).',
+    };
+  }
+
+  try {
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: email,
+        subject: `Your BAMMS verification code: ${code}`,
+        html: generateVerificationCodeEmailHTML(firstName, code, ttlMinutes),
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error?.message || `Resend responded with status ${response.status}`);
+    }
+
+    return { success: true, delivered: true, message: 'Verification code sent' };
+  } catch (error) {
+    console.error('Error sending verification code email:', error);
+    return {
+      success: false,
+      delivered: false,
+      message: error instanceof Error ? error.message : 'Failed to send verification code',
+    };
+  }
+}
+
+function generateVerificationCodeEmailHTML(
+  firstName: string,
+  code: string,
+  ttlMinutes: number
+): string {
+  const name = escapeHtml(firstName || 'there');
+  return `
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:24px;background:#f4f4f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.08);">
+          <div style="background:#1A4480;color:#ffffff;padding:28px 24px;text-align:center;">
+            <h1 style="margin:0;font-size:22px;letter-spacing:1px;">BAMMS</h1>
+            <p style="margin:6px 0 0;font-size:13px;opacity:0.85;">Barangay Attendance &amp; Meeting Management System</p>
+          </div>
+          <div style="padding:32px 28px;color:#333333;">
+            <p style="margin:0 0 12px;font-size:16px;">Hi ${name},</p>
+            <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#555555;">
+              Use this one-time code to verify your email address:
+            </p>
+            <div style="text-align:center;margin:24px 0;">
+              <span style="display:inline-block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:10px;padding:16px 28px;font-size:34px;font-weight:700;letter-spacing:10px;color:#0f172a;">${code}</span>
+            </div>
+            <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#555555;">
+              This code is valid for <strong>${ttlMinutes} minutes</strong>. Enter it on the verification screen to finish creating your account.
+            </p>
+            <p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#999999;">
+              Never share this code with anyone. If you didn't create a BAMMS account, you can safely ignore this email.
+            </p>
+          </div>
+          <div style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px;text-align:center;font-size:12px;color:#999999;">
+            © 2026 Barangay Attendance System. All rights reserved.
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+}

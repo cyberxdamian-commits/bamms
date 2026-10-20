@@ -13,14 +13,20 @@ function LoginForm() {
   
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const justVerified = searchParams.get('verified') === 'true';
 
   async function clientAction(formData: FormData) {
     setIsLoading(true);
     setError(null);
+    setUnverifiedEmail(null);
     try {
       const result = await login(formData);
       if (result && 'error' in result) {
         setError(result.error || 'An error occurred');
+        if ('needsVerification' in result && result.needsVerification && 'email' in result) {
+          setUnverifiedEmail(result.email as string);
+        }
         setIsLoading(false);
       } else if (result && 'redirectUrl' in result) {
         // Redirect to dashboard after successful login
@@ -54,9 +60,23 @@ function LoginForm() {
         </h2>
         <p className="text-blue-200 text-center text-sm mb-8 font-medium">Please sign in to your account</p>
         
+        {justVerified && !error && (
+          <div className="mb-6 p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-300 text-[11px] font-bold text-center">
+            Email verified! You can now sign in.
+          </div>
+        )}
+
         {error && (
           <div className="mb-6 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[11px] font-bold text-center animate-in fade-in zoom-in duration-300">
             {error}
+            {unverifiedEmail && (
+              <Link
+                href={`/verify-code?email=${encodeURIComponent(unverifiedEmail)}`}
+                className="block mt-2 text-blue-300 hover:text-blue-100 underline"
+              >
+                Enter verification code
+              </Link>
+            )}
           </div>
         )}
 
