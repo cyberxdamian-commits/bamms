@@ -9,7 +9,6 @@ import {
   generateVerificationCode,
   getCodeExpirationTime,
   hashVerificationCode,
-  isManualVerificationAllowed,
 } from '@/lib/email/verificationCode'
 
 async function createAdminClient() {
@@ -125,16 +124,18 @@ export async function signUp(formData: FormData) {
 
       if (!emailResult.delivered) {
         console.warn('Verification email not delivered:', emailResult.message);
+        // Let the user press "Resend code" right away instead of waiting out the cooldown
+        await supabase
+          .from('profiles')
+          .update({ email_verification_last_sent_at: null })
+          .eq('id', authData.user.id);
       }
 
-      // The code only goes to the browser when the email could NOT be delivered AND
-      // demo mode is explicitly enabled (ALLOW_MANUAL_VERIFICATION=true).
-      const showFallback = !emailResult.delivered && isManualVerificationAllowed();
+      // The code is NEVER returned to the browser - it only travels by email.
       return {
         success: true,
         error: null,
         verification_sent: emailResult.delivered,
-        fallback_code: showFallback ? verificationCode : null,
       }
     } catch (error) {
       console.error('Registration process error:', error)

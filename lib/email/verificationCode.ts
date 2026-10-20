@@ -36,12 +36,3 @@ export function hashesMatch(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
 }
-
-/**
- * Demo/testing switch. When "true" AND the email could not be delivered, the code is
- * shown on screen so you can still test with addresses Resend refuses to send to.
- * Keep this OFF (unset) in real production.
- */
-export function isManualVerificationAllowed(): boolean {
-  return process.env.ALLOW_MANUAL_VERIFICATION === 'true';
-}

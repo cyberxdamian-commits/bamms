@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import nodemailer from 'nodemailer';
 import { getAppUrl } from '@/lib/config/environment';
 
 /**
@@ -178,24 +179,86 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+type SendResult = { success: boolean; delivered: boolean; message: string };
+
+function isSmtpConfigured(): boolean {
+  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
 /**
  * Send the 6-digit verification code.
- * `delivered` is true ONLY when Resend actually accepted the message.
+ * Provider order: SMTP (e.g. Gmail) if SMTP_* variables are set, otherwise Resend.
+ * `delivered` is true ONLY when the provider accepted the message.
  */
 export async function sendVerificationCodeEmail(
   email: string,
   firstName: string,
   code: string,
   ttlMinutes: number
-): Promise<{ success: boolean; delivered: boolean; message: string }> {
-  if (!process.env.RESEND_API_KEY) {
+): Promise<SendResult> {
+  const subject = `Your BAMMS verification code: ${code}`;
+  const html = generateVerificationCodeEmailHTML(firstName, code, ttlMinutes);
+  const text =
+    `Your BAMMS verification code is ${code}.\n` +
+    `It is valid for ${ttlMinutes} minutes. Never share this code with anyone.\n` +
+    `If you didn't create a BAMMS account, ignore this email.`;
+
+  if (isSmtpConfigured()) {
+    return sendViaSmtp(email, subject, html, text);
+  }
+  if (process.env.RESEND_API_KEY) {
+    return sendViaResend(email, subject, html);
+  }
+  return {
+    success: false,
+    delivered: false,
+    message: 'No email provider configured (set SMTP_* or RESEND_API_KEY).',
+  };
+}
+
+async function sendViaSmtp(
+  to: string,
+  subject: string,
+  html: string,
+  text: string
+): Promise<SendResult> {
+  try {
+    const user = process.env.SMTP_USER as string;
+    const port = Number(process.env.SMTP_PORT || 465);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: {
+        user,
+        // Gmail shows app passwords as "abcd efgh ijkl mnop" - spaces are not part of it
+        pass: (process.env.SMTP_PASS as string).replace(/\s+/g, ''),
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+    });
+
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM || `BAMMS <${user}>`,
+      to,
+      subject,
+      text,
+      html,
+    });
+
+    return { success: true, delivered: true, message: 'Verification code sent' };
+  } catch (error) {
+    console.error('SMTP send error:', error);
     return {
       success: false,
       delivered: false,
-      message: 'Email service is not configured (RESEND_API_KEY is missing).',
+      message: error instanceof Error ? error.message : 'Failed to send via SMTP',
     };
   }
+}
 
+async function sendViaResend(to: string, subject: string, html: string): Promise<SendResult> {
   try {
     const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
     const response = await fetch('https://api.resend.com/emails', {
@@ -204,12 +267,7 @@ export async function sendVerificationCodeEmail(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: email,
-        subject: `Your BAMMS verification code: ${code}`,
-        html: generateVerificationCodeEmailHTML(firstName, code, ttlMinutes),
-      }),
+      body: JSON.stringify({ from: fromEmail, to, subject, html }),
     });
 
     if (!response.ok) {
@@ -219,11 +277,11 @@ export async function sendVerificationCodeEmail(
 
     return { success: true, delivered: true, message: 'Verification code sent' };
   } catch (error) {
-    console.error('Error sending verification code email:', error);
+    console.error('Resend send error:', error);
     return {
       success: false,
       delivered: false,
-      message: error instanceof Error ? error.message : 'Failed to send verification code',
+      message: error instanceof Error ? error.message : 'Failed to send via Resend',
     };
   }
 }

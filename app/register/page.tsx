@@ -11,7 +11,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
-  const [fallbackCode, setFallbackCode] = useState<string | null>(null)
+  const [emailSent, setEmailSent] = useState(true)
   const [showAdminCode, setShowAdminCode] = useState(false)
   const [registeredPassword, setRegisteredPassword] = useState<string | null>(null)
   const router = useRouter()
@@ -29,7 +29,7 @@ export default function RegisterPage() {
       setSuccess(true)
       setRegisteredEmail(email)
       setRegisteredPassword(password)
-      setFallbackCode(result.fallback_code || null)
+      setEmailSent(!!result.verification_sent)
       setLoading(false)
     } else {
       setError(result?.error || "Something went wrong")
@@ -43,13 +43,13 @@ export default function RegisterPage() {
         <VerifyCodeForm
           email={registeredEmail}
           password={registeredPassword}
-          initialFallbackCode={fallbackCode}
-          initialCooldown={60}
+          emailSent={emailSent}
+          initialCooldown={emailSent ? 60 : 0}
           onBack={() => {
             setSuccess(false)
             setRegisteredEmail(null)
             setRegisteredPassword(null)
-            setFallbackCode(null)
+            setEmailSent(true)
           }}
         />
       </div>

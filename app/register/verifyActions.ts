@@ -9,7 +9,6 @@ import {
   getCodeExpirationTime,
   hashVerificationCode,
   hashesMatch,
-  isManualVerificationAllowed,
 } from '@/lib/email/verificationCode'
 import { sendVerificationCodeEmail } from '@/lib/email/emailService'
 
@@ -24,7 +23,6 @@ type ResendResult = {
   error?: string
   message?: string
   retryAfter?: number
-  fallbackCode?: string | null
 }
 
 function createAdminClient() {
@@ -219,15 +217,12 @@ export async function resendVerificationCode(email: string): Promise<ResendResul
       return { success: true, message: 'A new verification code has been sent to your email.' }
     }
 
-    if (isManualVerificationAllowed()) {
-      return {
-        success: true,
-        message: 'Email could not be delivered (demo mode). Use the code shown below.',
-        fallbackCode: code,
-      }
-    }
-
     console.warn('Verification email not delivered:', emailResult.message)
+    // Free the cooldown so the user can retry once the problem is fixed
+    await supabase
+      .from('profiles')
+      .update({ email_verification_last_sent_at: null })
+      .eq('id', profile.id)
     return {
       success: false,
       error: 'We could not send the email right now. Please try again later or contact your administrator.',

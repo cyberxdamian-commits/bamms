@@ -13,8 +13,8 @@ interface VerifyCodeFormProps {
   email: string
   /** Held in memory only so we can sign the user in right after verifying. */
   password?: string | null
-  /** Demo mode only: shown on screen when the email could not be delivered. */
-  initialFallbackCode?: string | null
+  /** false when the first email failed to send - the screen then asks the user to resend. */
+  emailSent?: boolean
   /** Seconds before "Resend code" is enabled (60 right after registering). */
   initialCooldown?: number
   /** Optional "use a different email" action. */
@@ -33,7 +33,7 @@ function maskEmail(email: string) {
 export default function VerifyCodeForm({
   email,
   password,
-  initialFallbackCode = null,
+  emailSent = true,
   initialCooldown = 0,
   onBack,
 }: VerifyCodeFormProps) {
@@ -42,10 +42,13 @@ export default function VerifyCodeForm({
   const [verifying, setVerifying] = useState(false)
   const [resending, setResending] = useState(false)
   const [verified, setVerified] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    emailSent
+      ? null
+      : "We couldn't send the code to your email. Please check the address, then press Resend Code."
+  )
   const [info, setInfo] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(initialCooldown)
-  const [fallbackCode, setFallbackCode] = useState<string | null>(initialFallbackCode)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
 
   const code = digits.join('')
@@ -156,7 +159,6 @@ export default function VerifyCodeForm({
       const result = await resendVerificationCode(email)
       if (result.success) {
         setInfo(result.message || 'A new code has been sent.')
-        setFallbackCode(result.fallbackCode ?? null)
         setCooldown(RESEND_COOLDOWN)
         resetBoxes()
       } else {
@@ -202,25 +204,6 @@ export default function VerifyCodeForm({
       {info && !error && (
         <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 text-green-300 text-xs font-bold rounded-lg">
           {info}
-        </div>
-      )}
-
-      {fallbackCode && (
-        <div className="mb-5 p-3 bg-yellow-500/10 border border-yellow-400/30 rounded-lg text-left">
-          <p className="text-yellow-200 text-xs font-bold mb-1">
-            ⚠️ Demo mode: the email could not be delivered
-          </p>
-          <p className="text-yellow-100 text-xs mb-2">
-            Your code is{' '}
-            <span className="font-mono font-black tracking-widest text-sm">{fallbackCode}</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setDigits(fallbackCode.split(''))}
-            className="text-xs bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-100 font-bold px-3 py-1 rounded"
-          >
-            Fill code for me
-          </button>
         </div>
       )}
 

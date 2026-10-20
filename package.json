@@ -14,6 +14,7 @@
     "docx": "^9.6.1",
     "lucide-react": "^0.563.0",
     "next": "16.1.6",
+    "nodemailer": "^10.1.7",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "xlsx": "^0.18.5"
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/xlsx": "^0.0.35",
