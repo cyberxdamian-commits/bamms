@@ -6,6 +6,8 @@ import { signUp } from './action'
 import VerifyCodeForm from './VerifyCodeForm'
 import { useRouter } from 'next/navigation'
 
+const MIN_PASSWORD_LENGTH = 8
+
 export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -13,16 +15,29 @@ export default function RegisterPage() {
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
   const [emailSent, setEmailSent] = useState(true)
   const [showAdminCode, setShowAdminCode] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [registeredPassword, setRegisteredPassword] = useState<string | null>(null)
   const router = useRouter()
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword
 
   // This fixes the TypeScript "action" error
   async function handleSubmit(formData: FormData) {
-    setLoading(true)
     setError(null)
-    
+
+    // Check the passwords before anything is sent to the server
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`)
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match')
+      return
+    }
+
+    setLoading(true)
     const email = formData.get('email') as string
-    const password = formData.get('password') as string
     const result = await signUp(formData)
     
     if (result?.success) {
@@ -49,6 +64,8 @@ export default function RegisterPage() {
             setSuccess(false)
             setRegisteredEmail(null)
             setRegisteredPassword(null)
+            setPassword('')
+            setConfirmPassword('')
             setEmailSent(true)
           }}
         />
@@ -73,7 +90,66 @@ export default function RegisterPage() {
             <input name="lastName" placeholder="Last Name" required className="bg-[#1A4480] border border-blue-400/30 p-3 rounded-xl text-white outline-none focus:border-blue-300" />
           </div>
           <input name="email" type="email" placeholder="Email" required className="w-full bg-[#1A4480] border border-blue-400/30 p-3 rounded-xl text-white outline-none focus:border-blue-300" />
-          <input name="password" type="password" placeholder="Password" required className="w-full bg-[#1A4480] border border-blue-400/30 p-3 rounded-xl text-white outline-none focus:border-blue-300" />
+          <div className="relative">
+            <input
+              name="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
+              required
+              className="w-full bg-[#1A4480] border border-blue-400/30 p-3 pr-10 rounded-xl text-white outline-none focus:border-blue-300"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide passwords" : "Show passwords"}
+              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-300 hover:text-blue-100 transition-colors"
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
+          <p className="text-left text-[11px] text-blue-200/80 -mt-2 pl-1">
+            At least {MIN_PASSWORD_LENGTH} characters
+          </p>
+
+          <div className="relative">
+            <input
+              name="confirmPassword"
+              type={showPassword ? "text" : "password"}
+              placeholder="Confirm Password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              required
+              className={`w-full bg-[#1A4480] border p-3 pr-10 rounded-xl text-white outline-none ${
+                confirmPassword.length === 0
+                  ? 'border-blue-400/30 focus:border-blue-300'
+                  : passwordsMatch
+                    ? 'border-green-400/60 focus:border-green-300'
+                    : 'border-red-400/60 focus:border-red-300'
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide passwords" : "Show passwords"}
+              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-300 hover:text-blue-100 transition-colors"
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </div>
+          {confirmPassword.length > 0 && (
+            <p
+              className={`text-left text-[11px] font-bold -mt-2 pl-1 ${
+                passwordsMatch ? 'text-green-300' : 'text-red-300'
+              }`}
+            >
+              {passwordsMatch ? '✓ Passwords match' : '✗ Passwords do not match'}
+            </p>
+          )}
           <div className="relative">
             <input name="adminCode" type={showAdminCode ? "text" : "password"} placeholder="Admin Code (Optional)" className="w-full bg-[#1A4480] border border-blue-400/30 p-3 pr-10 rounded-xl text-white outline-none focus:border-blue-300" />
             <button

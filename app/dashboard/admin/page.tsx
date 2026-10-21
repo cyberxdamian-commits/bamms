@@ -1,4 +1,3 @@
-
 import { getAttendanceReport, AttendanceReport } from './action';
 import { Calendar, Users, Filter, X } from 'lucide-react';
 import Link from 'next/link';

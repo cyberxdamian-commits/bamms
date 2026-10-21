@@ -34,6 +34,15 @@ export async function signUp(formData: FormData) {
       return { success: false, error: "All fields are required" }
     }
 
+    // Server-side checks (the browser checks too, but never trust the browser alone)
+    const confirmPassword = formData.get('confirmPassword') as string
+    if (password.length < 8) {
+      return { success: false, error: "Password must be at least 8 characters long" }
+    }
+    if (password !== confirmPassword) {
+      return { success: false, error: "Passwords do not match" }
+    }
+
     let supabase
     try {
       supabase = await createAdminClient()
