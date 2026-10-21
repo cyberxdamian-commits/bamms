@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react';
+import { formatTime } from '@/lib/utils/datetime';
 import { Download, ChevronDown, UserCheck, ShieldCheck, Users } from 'lucide-react';
 import { AttendanceReport } from './action';
 
@@ -78,9 +79,9 @@ export default function ExportButton({ data }: { data: AttendanceReport[] }) {
         // Create rows
         const rows = records.map(record => {
           const displayRole = record.profiles.role?.toLowerCase() === 'admin' ? 'ADMIN' : 'STAFF';
-          const clockInTime = new Date(record.check_in).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const clockInTime = formatTime(record.check_in, { padHour: true, seconds: true });
           const clockOutTime = record.clock_out 
-            ? new Date(record.clock_out).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            ? formatTime(record.clock_out, { padHour: true, seconds: true })
             : 'N/A';
           const location = record.work_from_home ? 'Work From Home' : 'On-Site';
           

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { formatTime } from '@/lib/utils/datetime';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Calendar, IdCard } from 'lucide-react';
@@ -93,14 +94,10 @@ export default async function StaffDetailPage({
                     <tr key={record.id} className="hover:bg-blue-50/30 transition-colors">
                       <td className="px-6 py-4 font-bold text-slate-700">{record.date}</td>
                       <td className="px-6 py-4 font-mono text-sm text-slate-600">
-                        {record.check_in 
-                          ? new Date(record.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-                          : '--:--'}
+                        {formatTime(record.check_in, { padHour: true })}
                       </td>
                       <td className="px-6 py-4 font-mono text-sm text-slate-600">
-                        {record.clock_out 
-                          ? new Date(record.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-                          : '--:--'}
+                        {formatTime(record.clock_out, { padHour: true })}
                       </td>
                       <td className="px-6 py-4">
                         <span className={`px-2 py-1 text-[10px] font-black rounded-md uppercase border ${

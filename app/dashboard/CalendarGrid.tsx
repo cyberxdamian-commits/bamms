@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react';
+import { formatTime } from '@/lib/utils/datetime';
 import { X, Clock, CheckCircle2, XCircle, LogOut, Timer, Calendar } from 'lucide-react';
 
 interface AttendanceRecord {
@@ -217,7 +218,7 @@ export default function CalendarGrid({
                           <span className="text-gray-500 text-xs font-bold uppercase">In</span>
                         </div>
                         <span className="font-mono font-bold">
-                          {new Date(getDayDetails(selectedDate)!.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {formatTime(getDayDetails(selectedDate)!.check_in, { padHour: true })}
                         </span>
                       </div>
                       
@@ -229,7 +230,7 @@ export default function CalendarGrid({
                               <span className="text-gray-500 text-xs font-bold uppercase">Out</span>
                             </div>
                             <span className="font-mono font-bold">
-                              {new Date(getDayDetails(selectedDate)!.clock_out!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {formatTime(getDayDetails(selectedDate)!.clock_out!, { padHour: true })}
                             </span>
                           </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Download, RefreshCw } from 'lucide-react';
+import { formatTime as formatAppTime } from '@/lib/utils/datetime';
 import { useState, useEffect } from 'react';
 import { useAttendanceUpdates } from '@/lib/realtime/hooks';
 
@@ -49,19 +50,7 @@ export default function ExportButton({ attendance }: { attendance: AttendanceRec
     }
   }, [hasUpdates, autoRefresh]);
 
-  const formatTime = (dateString: string | null) => {
-    if (!dateString) return '--:--';
-    try {
-      const date = new Date(dateString);
-      return date.toLocaleTimeString('en-US', { 
-        hour: 'numeric', 
-        minute: '2-digit', 
-        hour12: true 
-      });
-    } catch {
-      return '--:--';
-    }
-  };
+  const formatTime = (dateString: string | null) => formatAppTime(dateString);
 
   const handleExportExcel = async () => {
     setIsExporting(true);

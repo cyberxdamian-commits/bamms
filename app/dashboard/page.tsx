@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { formatTime, nowPartsInAppTz, todayInAppTz } from '@/lib/utils/datetime';
 import { redirect } from 'next/navigation';
 import { User, Calendar as CalendarIcon, LogOut, CheckCircle } from 'lucide-react';
 import { signOut } from '@/app/login/action';
@@ -41,7 +42,7 @@ export default async function DashboardPage() {
     .in('status', ['approved', 'rejected']);
 
   // Logic to determine attendance state
-  const todayStr = new Date().toLocaleDateString('en-CA');
+  const todayStr = todayInAppTz();
   const todayRecord = attendance?.find(record => record.date === todayStr);
   const isWorkFromHomeToday = todayRecord?.work_from_home === true;
   const activeRecord = attendance?.find(record => record.clock_out === null);
@@ -53,9 +54,9 @@ export default async function DashboardPage() {
   const finishedToday = !!finishedRecordToday;
 
   // Calendar calculations
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+  const { year, month } = nowPartsInAppTz();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
 
   return (
     <DashboardRealtime userId={user.id}>
@@ -147,7 +148,7 @@ export default async function DashboardPage() {
                   </div>
                   {finishedRecordToday?.clock_out && (
                     <p className="text-xs font-medium opacity-80 mt-1">
-                      Clocked out at: {new Date(finishedRecordToday.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      Clocked out at: {formatTime(finishedRecordToday.clock_out, { padHour: true })}
                     </p>
                   )}
                 </div>

@@ -2,11 +2,12 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { todayInAppTz } from '@/lib/utils/datetime'
 
 export async function clockIn(userId: string, firstName: string) {
   try {
     const supabase = await createClient()
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInAppTz()
 
     // Check if already clocked in
     const { data: existingRecord } = await supabase
@@ -48,7 +49,7 @@ export async function clockIn(userId: string, firstName: string) {
 export async function clockOut(userId: string, firstName: string, recordId?: string) {
   try {
     const supabase = await createClient()
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInAppTz()
 
     let targetRecordId = recordId
 
@@ -91,7 +92,7 @@ export async function clockOut(userId: string, firstName: string, recordId?: str
 export async function workFromHomeCheckIn(userId: string, firstName: string) {
   try {
     const supabase = await createClient()
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInAppTz()
 
     // Check if already has a record today
     const { data: existingRecord } = await supabase
@@ -133,7 +134,7 @@ export async function workFromHomeCheckIn(userId: string, firstName: string) {
 export async function workFromHomeCheckOut(userId: string, firstName: string, recordId?: string) {
   try {
     const supabase = await createClient()
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInAppTz()
 
     let targetRecordId = recordId
 

@@ -1,5 +1,6 @@
 
 import { createClient } from '@/lib/supabase/server';
+import { formatTime as formatAppTime } from '@/lib/utils/datetime';
 import { redirect } from 'next/navigation';
 import { Calendar, Clock } from 'lucide-react';
 import ExportButton from './ExportButton';
@@ -54,19 +55,7 @@ export default async function AttendancePage() {
                 </thead>
                 <tbody>
                   {attendance.map((record) => {
-                    const formatTime = (dateString: string | null) => {
-                      if (!dateString) return '--:--';
-                      try {
-                        const date = new Date(dateString);
-                        const hours = date.getHours();
-                        const minutes = String(date.getMinutes()).padStart(2, '0');
-                        const ampm = hours >= 12 ? 'PM' : 'AM';
-                        const displayHours = hours % 12 || 12;
-                        return `${displayHours}:${minutes} ${ampm}`;
-                      } catch {
-                        return '--:--';
-                      }
-                    };
+                    const formatTime = (dateString: string | null) => formatAppTime(dateString);
 
                     const formatDate = (dateString: string) => {
                       try {

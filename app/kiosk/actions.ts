@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@supabase/supabase-js'
+import { todayInAppTz } from '@/lib/utils/datetime'
 
 type KioskResponse = 
   | { success: true; message: string; type: 'in' | 'out' }
@@ -33,7 +34,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
       return { success: false, error: "Connection error. Please try again." }
     }
 
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInAppTz()
 
     // 1. Find user profile
     const { data: profile, error: profileError } = await supabase
@@ -75,7 +76,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
 export async function clockIn(userId: string, firstName: string): Promise<KioskResponse> {
   try {
     const supabase = getAdminClient()
-    const today = new Date().toLocaleDateString('en-CA')
+    const today = todayInAppTz()
     
     const { error } = await supabase
       .from('attendance')

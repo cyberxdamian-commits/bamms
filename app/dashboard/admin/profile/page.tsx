@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { formatLongDate, formatMonthYear, formatTime, nowPartsInAppTz, parseTimestamp, todayInAppTz } from '@/lib/utils/datetime';
 import { redirect } from 'next/navigation';
 import { User, Mail, Badge, CheckCircle } from 'lucide-react';
 import CalendarGrid from '@/app/dashboard/CalendarGrid';
@@ -9,7 +10,7 @@ function DateDisplay() {
   'use client';
   return (
     <div className="text-sm text-gray-500">
-      {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+      {formatLongDate()}
     </div>
   );
 }
@@ -43,16 +44,14 @@ export default async function AdminProfilePage() {
     .order('date', { ascending: false });
 
   // Calendar calculations
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
+  const { year, month } = nowPartsInAppTz();
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
   const daysInMonth = lastDay.getDate();
   const firstDayOfMonth = firstDay.getDay();
 
   // Logic to determine attendance state
-  const todayStr = new Date().toLocaleDateString('en-CA');
+  const todayStr = todayInAppTz();
   const todayRecord = attendance?.find(record => record.date === todayStr);
   const isWorkFromHomeToday = todayRecord?.work_from_home === true;
   const activeRecord = attendance?.find(record => record.clock_out === null);
@@ -188,7 +187,7 @@ export default async function AdminProfilePage() {
       <div className="space-y-6">
         <div>
           <h3 className="text-xl font-bold text-gray-800 mb-2">Attendance Calendar</h3>
-          <p className="text-gray-500 text-sm">{new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
+          <p className="text-gray-500 text-sm">{formatMonthYear()}</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-lg p-8 border border-gray-100">
@@ -235,7 +234,7 @@ export default async function AdminProfilePage() {
                 </div>
                 {finishedRecordToday?.clock_out && (
                   <p className="text-xs font-medium opacity-80 mt-1">
-                    Clocked out at: {new Date(finishedRecordToday.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    Clocked out at: {formatTime(finishedRecordToday.clock_out, { padHour: true })}
                   </p>
                 )}
               </div>
@@ -272,14 +271,14 @@ export default async function AdminProfilePage() {
               <tbody className="divide-y divide-gray-200">
                 {attendance && attendance.length > 0 ? (
                   attendance.slice(0, 20).map((record, idx) => {
-                    const checkInTime = record.check_in ? new Date(record.check_in).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--';
-                    const checkOutTime = record.clock_out ? new Date(record.clock_out).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+                    const checkInTime = formatTime(record.check_in, { padHour: true });
+                    const checkOutTime = formatTime(record.clock_out, { padHour: true });
                     
                     let duration = '0h 0m';
                     if (record.check_in && record.clock_out) {
-                      const start = new Date(record.check_in).getTime();
-                      const end = new Date(record.clock_out).getTime();
-                      const diffMs = end - start;
+                      const start = parseTimestamp(record.check_in)?.getTime() ?? 0;
+                      const end = parseTimestamp(record.clock_out)?.getTime() ?? 0;
+                      const diffMs = Math.max(end - start, 0);
                       const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
                       const diffMins = Math.floor((diffMs / (1000 * 60)) % 60);
                       duration = `${diffHrs}h ${diffMins}m`;

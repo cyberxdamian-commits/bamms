@@ -3,6 +3,16 @@
 import { revalidatePath } from 'next/cache'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 
+// Office-date ("YYYY-MM-DD"). Servers run in UTC, so never use the server's own date.
+function todayInOfficeTz(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: process.env.NEXT_PUBLIC_APP_TIME_ZONE || 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
 type KioskResponse = 
   | { success: true; message: string; type: 'in' | 'out' }
   | { success: false; error: string; message?: never; type?: never };
@@ -32,7 +42,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
       return { success: false, error: "Connection error. Please try again." }
     }
 
-    const todayStr = new Date().toLocaleDateString('en-CA')
+    const todayStr = todayInOfficeTz()
 
     // 1. Find user profile
     const { data: profile, error: profileError } = await supabase
@@ -74,7 +84,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
 export async function clockIn(userId: string, firstName: string): Promise<KioskResponse> {
   try {
     const supabase = getAdminClient()
-    const today = new Date().toLocaleDateString('en-CA')
+    const today = todayInOfficeTz()
     
     const { error } = await supabase
       .from('attendance')
