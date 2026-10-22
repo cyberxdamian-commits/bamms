@@ -1,4 +1,4 @@
-# BAMMS — Barangay Management & Monitoring System
+# BAMMS  —  Barangay Management & Monitoring System
  
 BAMMS is a web application for barangay offices to track **staff attendance**, manage **leave requests**, and run **barangay meetings** (scheduling, attendee tracking, and minutes) — with separate portals for staff and administrators.
  

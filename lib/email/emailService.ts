@@ -155,7 +155,7 @@ function generateVerificationEmailHTML(firstName: string, verificationUrl: strin
             </div>
             <a href="${verificationUrl}" class="button">Verify Email Address</a>
             <div class="message">
-              If the button doesn't work, copy and paste this link in your browser:
+              If the button doesn't work, please copy and paste this link in your browser:
             </div>
             <div class="link-text">${verificationUrl}</div>
             <div class="message" style="margin-top: 30px; font-size: 12px; color: #999;">
