@@ -299,7 +299,7 @@ function generateVerificationCodeEmailHTML(
         <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.08);">
           <div style="background:#1A4480;color:#ffffff;padding:28px 24px;text-align:center;">
             <h1 style="margin:0;font-size:22px;letter-spacing:1px;">BAMMS</h1>
-            <p style="margin:6px 0 0;font-size:13px;opacity:0.85;">Barangay Attendance &amp; Meeting Management System</p>
+            <p style="margin:6px 0 0;font-size:13px;opacity:0.85;">Barangay Management &amp; Monitoring System</p>
           </div>
           <div style="padding:32px 28px;color:#333333;">
             <p style="margin:0 0 12px;font-size:16px;">Hi ${name},</p>
@@ -317,7 +317,7 @@ function generateVerificationCodeEmailHTML(
             </p>
           </div>
           <div style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px;text-align:center;font-size:12px;color:#999999;">
-            © 2026 Barangay Attendance System. All rights reserved.
+            © 2026 BAMMS. All rights reserved.
           </div>
         </div>
       </body>

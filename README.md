@@ -1,84 +1,183 @@
-This is a [Next.js](https://nextjs.org) project for managing attendance and meetings. It is bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
+# BAMMS — Barangay Management & Monitoring System
+ 
+BAMMS is a web application for barangay offices to track **staff attendance**, manage **leave requests**, and run **barangay meetings** (scheduling, attendee tracking, and minutes) — with separate portals for staff and administrators.
+ 
+It is built with Next.js and Supabase, deployed on Vercel, and works offline as an installable app.
+ 
+## Features
+ 
+### For staff
+- **Clock in / out** from the dashboard, including **Work From Home** check-in and check-out
+- **Attendance calendar and history** with check-in time, check-out time, duration, and on-site/WFH type
+- **Leave requests** (leave, absent, day off) with status tracking; approved and rejected leave shows on the calendar
+- **Leave form template** that can be downloaded as a Word document
+### For administrators
+- **Live attendance report** (updates in real time) with **Excel export**
+- **Staff management**: add, view, edit, and review each staff member's attendance
+- **Leave request management**: approve or reject with notes, and export to Excel
+- **Barangay meetings**: schedule meetings, track attendees, update status (scheduled / completed / cancelled), record **meeting minutes**, and export minutes to **Word**
+### Platform
+- **Secure registration** with a 6-digit email verification code, password confirmation, and an optional admin code for creating admin accounts
+- **Role-based access** (admin and staff), backed by Supabase Row Level Security
+- **ID-number kiosk** for clocking in and out (built into the app at `/kiosk`, and also available as a standalone app in [`kiosk/`](kiosk/README.md))
+- **Offline support**: installable PWA with a service worker, a local queue for actions taken offline, and automatic sync when the connection returns
+- **Philippine time by default**: all attendance dates and times use `Asia/Manila`, regardless of where the server runs
+- **Diagnostics page** (`/diagnostics`) for checking environment variables and the database connection
+## Tech stack
+ 
+| Area | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router, Server Actions) with React 19 and the React Compiler |
+| Language | TypeScript 5 |
+| Styling | Tailwind CSS 4, lucide-react icons |
+| Backend | Supabase (PostgreSQL, Auth, Realtime, Row Level Security) |
+| Email | Nodemailer (SMTP, e.g. Gmail) or Resend |
+| Documents | `xlsx` (Excel exports), `docx` (Word documents) |
+| Hosting | Vercel |
+ 
+## Getting started
+ 
 ### Prerequisites
-
-- Node.js 18+ and npm
-- Supabase account and project
-- Resend API key (for email verification)
-
-### Initial Setup
-
-1. **Clone the repository and install dependencies:**
-
+- Node.js **20.9 or newer** and npm
+- A [Supabase](https://supabase.com) project
+- An email sender: a Gmail account with an [app password](https://myaccount.google.com/apppasswords) (requires 2-Step Verification), **or** a [Resend](https://resend.com) account
+### Install and run
+ 
 ```bash
+git clone https://github.com/cyberxdamian-commits/bamms.git
+cd bamms
 npm install
 ```
-
-2. **Configure environment variables:**
-
-Create a `.env.local` file in the project root:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-RESEND_API_KEY=your-resend-api-key
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-3. **Run the development server:**
-
+ 
+Create a `.env.local` file in the project root (see [Environment variables](#environment-variables)), then:
+ 
 ```bash
 npm run dev
 ```
-
-4. **Open the application:**
-
-Visit [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Initial Database Setup
-
-Run the SQL commands from `DATABASE_SETUP.md` in your Supabase SQL Editor to create required tables.
-
-## Project Features
-
-- **Attendance Management**: Clock in/out via kiosk
-- **Staff Management**: Admin dashboard for managing staff
-- **Leave Requests**: Staff can request leave, admins can approve/reject
-- **Meeting Management**: Schedule meetings and track attendance
-- **Email Verification**: Secure user registration with email verification
-- **Role-Based Access**: Admin and staff roles with different permissions
-
+ 
+Open [http://localhost:3000](http://localhost:3000).
+ 
+Other commands:
+ 
+```bash
+npm run build   # production build
+npm start       # run the production build
+npm run lint    # ESLint
+npx tsc --noEmit  # type-check (recommended before every push)
+```
+ 
+### Environment variables
+ 
+Create `.env.local` locally, and add the same variables under **Settings → Environment Variables** in Vercel for production.
+ 
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase anon (public) key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase service-role key. **Server only; never expose it.** |
+| `NEXT_PUBLIC_APP_URL` | Recommended | Public URL of the app, e.g. `https://your-app.vercel.app` (no trailing slash). Used in links sent by email. |
+| `ADMIN_VERIFICATION_CODE` | Yes, for admin sign-ups | Secret code a person must enter to register as an admin |
+| `SMTP_HOST` | Email option A | e.g. `smtp.gmail.com` |
+| `SMTP_PORT` | Email option A | e.g. `465` |
+| `SMTP_USER` | Email option A | The sending account, e.g. your Gmail address |
+| `SMTP_PASS` | Email option A | App password for that account |
+| `SMTP_FROM` | Optional | Sender shown to recipients, e.g. `BAMMS <you@gmail.com>` |
+| `RESEND_API_KEY` | Email option B | Resend API key |
+| `RESEND_FROM_EMAIL` | Optional | Sender address for Resend. Without a verified domain, Resend only delivers to your own account email. |
+| `NEXT_PUBLIC_APP_TIME_ZONE` | Optional | Time zone for attendance. Default: `Asia/Manila` |
+| `VERIFICATION_CODE_SECRET` | Optional | Extra secret for hashing verification codes. Defaults to the service-role key. |
+| `NEXT_PUBLIC_KIOSK_URL` | Optional | URL of the standalone kiosk app. Default: `http://localhost:3001` |
+ 
+> **Email provider order:** if the `SMTP_*` variables are set, SMTP is used; otherwise Resend is used. If neither is configured, no verification email can be sent.
+>
+> **Never commit `.env.local`** or paste keys into the repository. Treat the service-role key and SMTP password as secrets.
+ 
+## Database setup
+ 
+BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, and `meeting_minutes`.
+ 
+- Meeting tables: see [DATABASE_SETUP.md](DATABASE_SETUP.md)
+- Table definitions for `profiles`, `attendance`, and `leave_requests`: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+- Older one-off setup and migration guides: [`docs/archive/`](docs/archive/)
+Run SQL in **Supabase → SQL Editor**. Columns added after the initial schema:
+ 
+```sql
+-- 6-digit email verification code (stored as a hash, never in plain text)
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS email_verification_code_hash       text,
+  ADD COLUMN IF NOT EXISTS email_verification_code_expires_at timestamptz,
+  ADD COLUMN IF NOT EXISTS email_verification_attempts        integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS email_verification_last_sent_at    timestamptz;
+ 
+-- Recording when a meeting was completed
+ALTER TABLE public.meetings
+  ADD COLUMN IF NOT EXISTS completed_at timestamptz DEFAULT NULL;
+```
+ 
+### Row Level Security
+ 
+Row Level Security (RLS) should be **enabled** on every table. The intended access model is:
+ 
+| Table | Staff | Admin |
+|---|---|---|
+| `attendance` | Read, create, and update their own rows | Read and edit all rows |
+| `leave_requests` | Read their own; create their own as `pending`; delete their own pending requests | Read, approve, reject, and delete all |
+| `meetings`, `meeting_minutes` | No access | Full access |
+ 
+Server actions and the kiosk use the **service-role key**, which bypasses RLS, so they are unaffected by these policies. Because of that, keep the service-role key strictly server-side. Run Supabase's **Advisors → Security Advisor** after any schema change to catch tables without RLS or policies that are too permissive.
+ 
+## How registration and verification work
+ 
+1. A person registers with name, email, password (minimum 8 characters, entered twice), and optionally the admin code.
+2. The server creates the account and emails a **6-digit code** that expires in **10 minutes**.
+3. The person enters the code on the verification screen. After **5 wrong attempts** the code is discarded and a new one must be requested. **Resend** is available after a 60-second cooldown.
+4. On success the account is confirmed, the person is signed in automatically, and they are taken to the staff or admin dashboard.
+Only a keyed hash of the code is stored, and the code is never sent to the browser. If someone closes the page before verifying, signing in shows an **Enter verification code** link (`/verify-code`).
+ 
+Staff accounts created by an admin under **Manage Staff → Add** use a verification **link** (`/verify-email`) instead of a code.
+ 
+## Project structure
+ 
+```
+app/
+  page.tsx                 Landing page (Staff / Admin / Register)
+  login/, register/        Authentication and the verification-code screen
+  verify-code/, verify-email/
+  dashboard/               Staff dashboard, leave requests, attendance calendar
+    admin/                 Admin dashboard: attendance, staff, meetings, profile
+  kiosk/                   ID-number clock in/out
+  diagnostics/             Environment and database checks
+  api/                     Diagnostics, offline sync, and email verification routes
+lib/
+  supabase/                Browser and server Supabase clients
+  email/                   Email sending and verification-code helpers
+  offline/, realtime/      Offline queue/sync and Supabase realtime hooks
+  utils/datetime.ts        Time zone helpers (Asia/Manila)
+kiosk/                     Standalone kiosk app (runs on port 3001)
+public/                    PWA manifest, service worker, offline page
+docs/                      Audit report and archived guides
+```
+ 
+## Deploying to Vercel
+ 
+1. Push the repository to GitHub and import it in [Vercel](https://vercel.com/new).
+2. Add the environment variables listed above, at minimum the three Supabase variables, `NEXT_PUBLIC_APP_URL`, `ADMIN_VERIFICATION_CODE`, and an email provider.
+3. Deploy. Pushing to `main` triggers a new deployment automatically.
+4. After **changing environment variables**, redeploy (without the build cache), because `NEXT_PUBLIC_*` values are built into the app.
+5. Optional: add a custom domain under **Settings → Domains**, then update `NEXT_PUBLIC_APP_URL` and redeploy.
+The standalone `kiosk/` app is a separate Next.js project. If you use it, deploy it as its own Vercel project with its own environment variables (see [kiosk/README.md](kiosk/README.md)).
+ 
 ## Troubleshooting
-
-If you encounter any issues:
-
-1. **Check the diagnostics page**: [http://localhost:3000/diagnostics](http://localhost:3000/diagnostics)
-2. **Read the [TROUBLESHOOTING.md](TROUBLESHOOTING.md) guide**
-3. **Review database setup in [DATABASE_SETUP.md](DATABASE_SETUP.md)**
-4. **Check email configuration in [EMAIL_VERIFICATION_SETUP.md](EMAIL_VERIFICATION_SETUP.md)**
-
+ 
+- Open `/diagnostics` to check environment variables and the database connection.
+- **No verification email arrives:** check the Vercel function logs for `SMTP send error` or `Resend send error`. Gmail needs an app password (not your normal password) and 2-Step Verification. Resend without a verified domain only delivers to your own account email.
+- **A save or status change fails silently:** check Row Level Security policies in Supabase; the app shows the database's error message where it can.
+- **Times look 8 hours off:** make sure you are running the latest code (`lib/utils/datetime.ts`) and that `NEXT_PUBLIC_APP_TIME_ZONE` is unset or set to your time zone.
+- More help: [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 ## Documentation
-
-- [DATABASE_SETUP.md](DATABASE_SETUP.md) - Database schema and setup
-- [EMAIL_VERIFICATION_SETUP.md](EMAIL_VERIFICATION_SETUP.md) - Email verification configuration
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) - Common issues and solutions
-- [MEETING_MINUTES_SETUP.md](MEETING_MINUTES_SETUP.md) - Meeting minutes feature
-- [LEAVE_REQUEST_SETUP.md](LEAVE_REQUEST_SETUP.md) - Leave request system
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+ 
+- [DATABASE_SETUP.md](DATABASE_SETUP.md) — meeting tables
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — table definitions and common problems
+- [kiosk/README.md](kiosk/README.md) — standalone kiosk app
+- [docs/CODEBASE_AUDIT_REPORT.md](docs/CODEBASE_AUDIT_REPORT.md) — codebase audit
+- [docs/archive/](docs/archive/) — older setup guides (some describe the earlier link-based verification and may be outdated)
