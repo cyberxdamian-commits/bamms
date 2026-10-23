@@ -228,7 +228,7 @@ function generateDocxContent(meeting: Meeting, minutes: MeetingMinutes | null): 
         // Footer
         new Paragraph({
           children: [new TextRun({
-            text: `Generated: ${new Date().toLocaleString()}`,
+            text: `Date: ${new Date().toLocaleString()}`,
             italics: true,
             size: 36
           })],
