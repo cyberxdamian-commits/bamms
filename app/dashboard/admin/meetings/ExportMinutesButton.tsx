@@ -3,7 +3,7 @@
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { Packer } from 'docx';
-import { getMeetingMinutes, getMeetingAttendees } from './action';
+import { getMeetingMinutes, getMeetingAttendees, getMeetingActionItems } from './action';
 import {
   buildMinutesDocument,
   type MinutesAttendee,
@@ -32,9 +32,10 @@ export default function ExportMinutesButton({
     setIsExporting(true);
     try {
       // Fetch at click time so notes saved a moment ago are always included
-      const [minutesResult, attendeesResult] = await Promise.all([
+      const [minutesResult, attendeesResult, itemsResult] = await Promise.all([
         getMeetingMinutes(meeting.id),
         getMeetingAttendees(meeting.id),
+        getMeetingActionItems(meeting.id),
       ]);
 
       if (!minutesResult.success) {
@@ -43,9 +44,17 @@ export default function ExportMinutesButton({
       if (!attendeesResult.success) {
         throw new Error(attendeesResult.error || 'Could not load the attendee list');
       }
+      if (!itemsResult.success) {
+        throw new Error(itemsResult.error || 'Could not load the action items');
+      }
 
       const attendees: MinutesAttendee[] = attendeesResult.data ?? fallbackAttendees;
-      const doc = buildMinutesDocument(meeting, minutesResult.data, attendees);
+      const doc = buildMinutesDocument(
+        meeting,
+        minutesResult.data,
+        attendees,
+        itemsResult.data ?? []
+      );
       const blob = await Packer.toBlob(doc);
 
       const url = URL.createObjectURL(blob);

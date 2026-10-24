@@ -48,8 +48,17 @@ export interface MinutesAttendee {
   } | null;
 }
 
+export interface MinutesActionItem {
+  kind?: string | null; // 'action' | 'resolution'
+  description: string;
+  responsible?: string | null;
+  deadline?: string | null; // YYYY-MM-DD
+}
+
 export interface MinutesNotes {
   notes?: string | null;
+  prepared_by?: string | null; // Barangay Secretary
+  noted_by?: string | null; // Punong Barangay
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -102,6 +111,18 @@ function formatMeetingDate(date: string): string {
     month: 'long',
     day: 'numeric',
     timeZone: 'UTC', // a plain calendar date: never shift it
+  }).format(d);
+}
+
+/** "2026-11-05" -> "Nov 5, 2026" (a plain calendar date: never shifted by time zone) */
+function formatShortDate(date: string): string {
+  const d = new Date(`${(date || '').slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date || '';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
   }).format(d);
 }
 
@@ -321,6 +342,13 @@ function bodyCell(
   });
 }
 
+/** Text for a table cell; line breaks in the source text become separate paragraphs. */
+function richCellParagraphs(text: string): Paragraph[] {
+  const lines = (text || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  if (lines.length === 0) return [cellText('')];
+  return lines.map((l) => cellText(l.trim()));
+}
+
 function cellText(
   text: string,
   opts: RunOpts & { align?: (typeof AlignmentType)[keyof typeof AlignmentType] } = {}
@@ -338,7 +366,8 @@ function cellText(
 export function buildMinutesDocument(
   meeting: MinutesMeeting,
   minutes: MinutesNotes | null,
-  attendees: MinutesAttendee[]
+  attendees: MinutesAttendee[],
+  actionItems: MinutesActionItem[] = []
 ): Document {
   const formattedDate = formatMeetingDate(meeting.date);
   const startLabel = formatClock(meeting.time);
@@ -527,44 +556,74 @@ export function buildMinutesDocument(
       : [];
 
   /* ---------- 04 Action items ---------- */
-  const actCols = [640, 4938, 2200, 1860];
-  const actionRows: TableRow[] = [
-    new TableRow({
-      tableHeader: true,
-      cantSplit: true,
-      children: [
-        headerCell('No.', actCols[0], AlignmentType.CENTER),
-        headerCell('Action item / Resolution', actCols[1]),
-        headerCell('Person responsible', actCols[2]),
-        headerCell('Deadline', actCols[3]),
-      ],
-    }),
-    ...[1, 2, 3].map(
-      (n, i) =>
-        new TableRow({
+  const actCols = [640, 1500, 3698, 1900, 1900]; // sums to 9638
+  const typeLabel = (kind?: string | null) =>
+    kind === 'resolution'
+      ? { text: 'RESOLUTION', color: '047857' }
+      : { text: 'ACTION', color: PRIMARY };
+
+  const hasItems = actionItems.length > 0;
+  const actionBodyRows: TableRow[] = hasItems
+    ? actionItems.map((item, i) => {
+        const t = typeLabel(item.kind);
+        return new TableRow({
           cantSplit: true,
           height: { value: 520, rule: HeightRule.ATLEAST },
           children: [
-            bodyCell([cellText(String(n), { align: AlignmentType.CENTER, color: MUTED })], actCols[0], i, undefined, true),
-            bodyCell([cellText('')], actCols[1], i, undefined, true),
-            bodyCell([cellText('')], actCols[2], i, undefined, true),
-            bodyCell([cellText('')], actCols[3], i, undefined, true),
+            bodyCell([cellText(String(i + 1), { align: AlignmentType.CENTER, color: MUTED })], actCols[0], i, undefined, true),
+            bodyCell([cellText(t.text, { size: 16, bold: true, color: t.color, spacing: 20 })], actCols[1], i, undefined, true),
+            bodyCell(richCellParagraphs(item.description), actCols[2], i, undefined, true),
+            bodyCell([cellText(item.responsible || '—', { color: item.responsible ? INK : MUTED })], actCols[3], i, undefined, true),
+            bodyCell(
+              [cellText(item.deadline ? formatShortDate(item.deadline) : '—', { color: item.deadline ? INK : MUTED })],
+              actCols[4],
+              i,
+              undefined,
+              true
+            ),
           ],
-        })
-    ),
-  ];
+        });
+      })
+    : // nothing recorded: leave blank rows so a printed copy can be filled in by hand
+      [1, 2, 3].map(
+        (n, i) =>
+          new TableRow({
+            cantSplit: true,
+            height: { value: 520, rule: HeightRule.ATLEAST },
+            children: [
+              bodyCell([cellText(String(n), { align: AlignmentType.CENTER, color: MUTED })], actCols[0], i, undefined, true),
+              bodyCell([cellText('')], actCols[1], i, undefined, true),
+              bodyCell([cellText('')], actCols[2], i, undefined, true),
+              bodyCell([cellText('')], actCols[3], i, undefined, true),
+              bodyCell([cellText('')], actCols[4], i, undefined, true),
+            ],
+          })
+      );
 
   const actionTable = new Table({
     width: { size: CONTENT_W, type: WidthType.DXA },
     columnWidths: actCols,
     layout: TableLayoutType.FIXED,
     borders: TABLE_NO_BORDERS,
-    rows: actionRows,
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        cantSplit: true,
+        children: [
+          headerCell('No.', actCols[0], AlignmentType.CENTER),
+          headerCell('Type', actCols[1]),
+          headerCell('Action item / Resolution', actCols[2]),
+          headerCell('Responsible', actCols[3]),
+          headerCell('Deadline', actCols[4]),
+        ],
+      }),
+      ...actionBodyRows,
+    ],
   });
 
   /* ---------- 05 Approval ---------- */
   const sigCols = [4400, 838, 4400];
-  const signatureCell = (label: string, role: string, width: number): TableCell =>
+  const signatureCell = (label: string, role: string, name: string, width: number): TableCell =>
     new TableCell({
       width: { size: width, type: WidthType.DXA },
       borders: NO_BORDERS,
@@ -575,16 +634,26 @@ export function buildMinutesDocument(
           spacing: { after: 680 },
           children: [run(label, { size: 18, color: MUTED })],
         }),
+        // The line sits above the printed name, like a signature block on a paper form
         new Paragraph({
           keepNext: true,
           alignment: AlignmentType.CENTER,
           border: { top: { style: BorderStyle.SINGLE, size: 6, color: INK, space: 6 } },
-          children: [run(role.toUpperCase(), { size: 18, bold: true, spacing: 20 })],
+          children: [name ? run(name.toUpperCase(), { size: 21, bold: true }) : run(' ', { size: 21 })],
         }),
         new Paragraph({
+          keepNext: !name,
           alignment: AlignmentType.CENTER,
-          children: [run('Signature over printed name', { size: 15, color: MUTED })],
+          children: [run(role.toUpperCase(), { size: 16, color: MUTED, spacing: 20 })],
         }),
+        ...(name
+          ? []
+          : [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [run('Signature over printed name', { size: 15, color: MUTED })],
+              }),
+            ]),
       ],
     });
 
@@ -597,13 +666,13 @@ export function buildMinutesDocument(
       new TableRow({
         cantSplit: true,
         children: [
-          signatureCell('Prepared by:', 'Barangay Secretary', sigCols[0]),
+          signatureCell('Prepared by:', 'Barangay Secretary', (minutes?.prepared_by ?? '').trim(), sigCols[0]),
           new TableCell({
             width: { size: sigCols[1], type: WidthType.DXA },
             borders: NO_BORDERS,
             children: [new Paragraph({ children: [] })],
           }),
-          signatureCell('Noted by:', 'Punong Barangay', sigCols[2]),
+          signatureCell('Noted by:', 'Punong Barangay', (minutes?.noted_by ?? '').trim(), sigCols[2]),
         ],
       }),
     ],

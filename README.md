@@ -15,7 +15,11 @@ It is built with Next.js and Supabase, deployed on Vercel, and works offline as 
 - **Live attendance report** (updates in real time) with **Excel export**
 - **Staff management**: add, view, edit, and review each staff member's attendance
 - **Leave request management**: approve or reject with notes, and export to Excel
-- **Barangay meetings**: schedule meetings, track attendees, update status (scheduled / completed / cancelled), record **meeting minutes**, and export minutes to **Word**
+- **Barangay meetings**: schedule meetings and update their status (scheduled / completed / cancelled). For each meeting, admins can:
+  - pick the **attendees** from the staff who clocked in that day (present or work-from-home are marked for you)
+  - record **action items and resolutions** with the person responsible and a deadline
+  - write the **meeting notes** and enter the **Barangay Secretary** and **Punong Barangay** names for the approval lines
+  - **export the minutes to Word** as a formatted document with attendance, notes, action items, and signature lines
 ### Platform
 - **Secure registration** with a 6-digit email verification code, password confirmation, and an optional admin code for creating admin accounts
 - **Role-based access** (admin and staff), backed by Supabase Row Level Security
@@ -94,9 +98,10 @@ Create `.env.local` locally, and add the same variables under **Settings → Env
  
 ## Database setup
  
-BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, and `meeting_minutes`.
+BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, `meeting_minutes`, and `meeting_action_items`.
  
 - Meeting tables: see [DATABASE_SETUP.md](DATABASE_SETUP.md)
+- Action items, approval names, and admin-only policies for the meeting tables: run [docs/sql/supabase_meeting_inputs.sql](docs/sql/supabase_meeting_inputs.sql)
 - Table definitions for `profiles`, `attendance`, and `leave_requests`: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - Older one-off setup and migration guides: [`docs/archive/`](docs/archive/)
 Run SQL in **Supabase → SQL Editor**. Columns added after the initial schema:
@@ -122,7 +127,7 @@ Row Level Security (RLS) should be **enabled** on every table. The intended acce
 |---|---|---|
 | `attendance` | Read, create, and update their own rows | Read and edit all rows |
 | `leave_requests` | Read their own; create their own as `pending`; delete their own pending requests | Read, approve, reject, and delete all |
-| `meetings`, `meeting_minutes` | No access | Full access |
+| `meetings`, `meeting_minutes`, `meeting_attendees`, `meeting_action_items` | No access | Full access |
  
 Server actions and the kiosk use the **service-role key**, which bypasses RLS, so they are unaffected by these policies. Because of that, keep the service-role key strictly server-side. Run Supabase's **Advisors → Security Advisor** after any schema change to catch tables without RLS or policies that are too permissive.
  
@@ -145,6 +150,7 @@ app/
   verify-code/, verify-email/
   dashboard/               Staff dashboard, leave requests, attendance calendar
     admin/                 Admin dashboard: attendance, staff, meetings, profile
+      meetings/            Scheduling, attendees, action items, minutes, Word export
   kiosk/                   ID-number clock in/out
   diagnostics/             Environment and database checks
   api/                     Diagnostics, offline sync, and email verification routes
@@ -155,7 +161,7 @@ lib/
   utils/datetime.ts        Time zone helpers (Asia/Manila)
 kiosk/                     Standalone kiosk app (runs on port 3001)
 public/                    PWA manifest, service worker, offline page
-docs/                      Audit report and archived guides
+docs/                      Audit report, SQL scripts (docs/sql), and archived guides
 ```
  
 ## Deploying to Vercel

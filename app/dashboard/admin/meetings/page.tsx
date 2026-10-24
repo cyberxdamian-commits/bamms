@@ -7,6 +7,8 @@ import MeetingSchedulerForm from './MeetingSchedulerForm';
 import UpcomingMeetingsTable from './UpcomingMeetingsTable';
 import MeetingMinutesForm from './MeetingMinutesForm';
 import ExportMinutesButton from './ExportMinutesButton';
+import MeetingAttendeesForm from './MeetingAttendeesForm';
+import MeetingActionItemsForm from './MeetingActionItemsForm';
 import { useMeetingUpdates, useMeetingAttendeesUpdates } from '@/lib/realtime/hooks';
 import { Calendar, Clock, MapPin, X, RefreshCw } from 'lucide-react';
 
@@ -306,9 +308,11 @@ export default function MeetingsDashboard() {
               </div>
 
               {/* Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+              <div className="flex flex-wrap justify-end gap-3 pt-4 border-t border-gray-200">
+                <MeetingAttendeesForm meeting={selectedMeeting} onSuccess={loadData} />
+                <MeetingActionItemsForm meeting={selectedMeeting} onSuccess={loadData} />
                 <MeetingMinutesForm meeting={selectedMeeting} onSuccess={loadData} />
-                <ExportMinutesButton meeting={selectedMeeting} attendees={[]} />
+                <ExportMinutesButton meeting={selectedMeeting} />
               </div>
             </div>
           </div>
