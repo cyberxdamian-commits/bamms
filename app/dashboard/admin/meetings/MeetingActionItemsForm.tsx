@@ -172,7 +172,7 @@ export default function MeetingActionItemsForm({
                         <select
                           value={row.kind}
                           onChange={(e) => update(row.key, { kind: e.target.value as ActionItemKind })}
-                          className="px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                          className="px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 placeholder:text-gray-400"
                         >
                           <option value="action">Action item</option>
                           <option value="resolution">Resolution</option>
@@ -198,7 +198,7 @@ export default function MeetingActionItemsForm({
                             ? 'What was resolved or approved?'
                             : 'What needs to be done?'
                         }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 placeholder:text-gray-400"
                       />
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -212,7 +212,7 @@ export default function MeetingActionItemsForm({
                             onChange={(e) => update(row.key, { responsible: e.target.value })}
                             maxLength={120}
                             placeholder="Name"
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 placeholder:text-gray-400"
                           />
                         </div>
                         <div>
@@ -223,7 +223,7 @@ export default function MeetingActionItemsForm({
                             type="date"
                             value={row.deadline}
                             onChange={(e) => update(row.key, { deadline: e.target.value })}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 placeholder:text-gray-400"
                           />
                         </div>
                       </div>

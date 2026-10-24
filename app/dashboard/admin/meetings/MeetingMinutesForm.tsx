@@ -172,7 +172,7 @@ export default function MeetingMinutesForm({
                             onChange={(e) => setPreparedBy(e.target.value)}
                             maxLength={120}
                             placeholder="Full name"
-                            className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2.5 border border-gray-300 bg-white rounded-xl text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                           />
                         </div>
                         <div>
@@ -184,7 +184,7 @@ export default function MeetingMinutesForm({
                             onChange={(e) => setNotedBy(e.target.value)}
                             maxLength={120}
                             placeholder="Full name"
-                            className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2.5 border border-gray-300 bg-white rounded-xl text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                           />
                         </div>
                       </div>
