@@ -1,38 +1,70 @@
 import Link from 'next/link';
-import { Users, ClipboardList, LogOut, LayoutDashboard, Calendar, User } from 'lucide-react';
-import { signOut } from '@/app/register/action';
-import { createClient } from '@/lib/supabase/server';
+import {
+  Users,
+  ClipboardList,
+  LogOut,
+  LayoutDashboard,
+  Calendar,
+  User,
+  FileCheck,
+  History,
+  ArrowLeft,
+  BadgeCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import { signOut as adminSignOut } from '@/app/register/action';
+import { signOut as staffSignOut } from '@/app/login/action';
+import { getCurrentProfile, fullName } from '@/lib/auth/access';
+import { canAccessSection, positionLabel, type Section } from '@/lib/positions';
 import { redirect } from 'next/navigation';
 
 export const revalidate = 0;
 
+interface NavItem {
+  href: string;
+  label: string;
+  /** The section a person needs access to in order to see this item. */
+  section: Section;
+  Icon: LucideIcon;
+  iconColor: string;
+}
+
+// One list drives the whole menu. Order matters: Certification Requests sits
+// directly under Barangay Meetings.
+const NAV_ITEMS: NavItem[] = [
+  { href: '/dashboard/admin/attendance', label: 'Attendance Report', section: 'admin', Icon: ClipboardList, iconColor: 'text-blue-400' },
+  { href: '/dashboard/admin/staff', label: 'Manage Staff', section: 'admin', Icon: Users, iconColor: 'text-emerald-400' },
+  { href: '/dashboard/admin/meetings', label: 'Barangay Meetings', section: 'meetings', Icon: Calendar, iconColor: 'text-purple-400' },
+  { href: '/dashboard/admin/certifications', label: 'Certification Requests', section: 'certifications', Icon: FileCheck, iconColor: 'text-amber-400' },
+  { href: '/dashboard/admin/activity', label: 'Activity Log', section: 'admin', Icon: History, iconColor: 'text-rose-400' },
+];
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const profile = await getCurrentProfile();
 
-  // Protect the route - only admins can access
-  if (!user) redirect('/login?role=admin');
-  
-  // Fetch admin profile to check role
-  const { data: adminProfile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-    
-  if (adminProfile?.role !== 'admin') redirect('/dashboard');
+  // Not signed in -> admin sign-in
+  if (!profile) redirect('/login?role=admin');
 
-  // Bind the signout to redirect to the Blue Portal (Admin Login)
-  const logoutAction = signOut.bind(null, '/login?role=admin');
+  const isAdmin = profile.role === 'admin';
+  const visibleItems = NAV_ITEMS.filter((item) =>
+    canAccessSection(profile.role, profile.position, item.section)
+  );
+
+  // A signed-in person with nothing to open here belongs on the staff dashboard
+  if (visibleItems.length === 0) redirect('/dashboard');
+
+  // Admins sign out to the admin portal; position holders to the regular sign-in
+  const logoutAction = isAdmin ? adminSignOut.bind(null, '/login?role=admin') : staffSignOut;
+  const homeHref = isAdmin ? '/dashboard/admin' : '/dashboard';
 
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* Sidebar */}
       <aside className="w-64 bg-gradient-to-br from-[#1A4480] via-[#1a3a60] to-[#0f2344] text-white flex flex-col p-6 shadow-xl sticky top-0 h-screen">
-        
+
         {/* Navigation Section */}
-        <div className="flex-1">
-          <Link href="/dashboard/admin" className="flex items-center gap-3 mb-10 px-2 hover:opacity-80 transition-opacity group">
+        <div className="flex-1 overflow-y-auto">
+          <Link href={homeHref} className="flex items-center gap-3 mb-10 px-2 hover:opacity-80 transition-opacity group">
             <div className="bg-blue-600 p-2 rounded-lg shadow-lg shadow-blue-600/20 group-hover:scale-110 transition-transform">
               <LayoutDashboard size={20} />
             </div>
@@ -40,49 +72,58 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
 
           <nav className="space-y-2">
-            <Link 
-              href="/dashboard/admin/attendance" 
-              className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition-all group"
-            >
-              <ClipboardList size={18} className="text-blue-400 group-hover:scale-110 transition-transform" />
-              <span className="text-sm font-medium">Attendance Report</span>
-            </Link>
-            <Link 
-              href="/dashboard/admin/staff" 
-              className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition-all group"
-            >
-              <Users size={18} className="text-emerald-400 group-hover:scale-110 transition-transform" />
-              <span className="text-sm font-medium">Manage Staff</span>
-            </Link>
-            <Link 
-              href="/dashboard/admin/meetings" 
-              className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition-all group"
-            >
-              <Calendar size={18} className="text-purple-400 group-hover:scale-110 transition-transform" />
-              <span className="text-sm font-medium">Barangay Meetings</span>
-            </Link>
+            {visibleItems.map(({ href, label, Icon, iconColor }) => (
+              <Link
+                key={href}
+                href={href}
+                className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition-all group"
+              >
+                <Icon size={18} className={`${iconColor} group-hover:scale-110 transition-transform`} />
+                <span className="text-sm font-medium">{label}</span>
+              </Link>
+            ))}
           </nav>
 
           {/* Divider */}
           <div className="mt-8 mb-8 h-px bg-white/10"></div>
 
-          {/* Admin Profile Section - Distinct */}
-          <div className="space-y-3">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2 mb-3">Admin</p>
-            <Link 
-              href="/dashboard/admin/profile" 
-              className="flex items-center gap-3 p-4 bg-gradient-to-r from-indigo-600/20 to-blue-600/20 hover:from-indigo-600/30 hover:to-blue-600/30 rounded-xl transition-all group border border-indigo-500/30 hover:border-indigo-500/50"
-            >
-              <User size={18} className="text-indigo-400 group-hover:scale-110 transition-transform flex-shrink-0" />
-              <span className="text-sm font-semibold text-indigo-200">My Profile</span>
-            </Link>
-          </div>
+          {isAdmin ? (
+            /* Admin Profile Section - Distinct */
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2 mb-3">Admin</p>
+              <Link
+                href="/dashboard/admin/profile"
+                className="flex items-center gap-3 p-4 bg-gradient-to-r from-indigo-600/20 to-blue-600/20 hover:from-indigo-600/30 hover:to-blue-600/30 rounded-xl transition-all group border border-indigo-500/30 hover:border-indigo-500/50"
+              >
+                <User size={18} className="text-indigo-400 group-hover:scale-110 transition-transform flex-shrink-0" />
+                <span className="text-sm font-semibold text-indigo-200">My Profile</span>
+              </Link>
+            </div>
+          ) : (
+            /* Position holder: who they are + a way back to their own dashboard */
+            <div className="space-y-3">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2 mb-3">
+                {positionLabel(profile.position) || 'Staff'}
+              </p>
+              <div className="flex items-center gap-3 p-4 bg-white/5 rounded-xl border border-white/10">
+                <BadgeCheck size={18} className="text-emerald-400 flex-shrink-0" />
+                <span className="text-sm font-semibold text-slate-100 truncate">{fullName(profile)}</span>
+              </div>
+              <Link
+                href="/dashboard"
+                className="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition-all group text-slate-300"
+              >
+                <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+                <span className="text-sm font-medium">My Dashboard</span>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Bottom Sign Out Section */}
         <div className="pt-6 border-t border-white/10">
           <form action={logoutAction}>
-            <button 
+            <button
               type="submit"
               suppressHydrationWarning
               className="w-full flex items-center gap-3 p-3 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all group"

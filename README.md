@@ -13,16 +13,24 @@ It is built with Next.js and Supabase, deployed on Vercel, and works offline as 
 - **Leave form template** that can be downloaded as a Word document
 ### For administrators
 - **Live attendance report** (updates in real time) with **Excel export**
-- **Staff management**: add, view, edit, and review each staff member's attendance
+- **Staff management**: add, view, edit, and review each staff member's attendance, and **assign, change, or remove a barangay position**
+- **Certification requests**: full access, including deleting requests
+- **Activity Log**: an audit trail (who, what, when) of position assignments, meeting records, and certification requests, with filters for the Barangay Secretary
 - **Leave request management**: approve or reject with notes, and export to Excel
 - **Barangay meetings**: schedule meetings and update their status (scheduled / completed / cancelled). For each meeting, admins can:
   - pick the **attendees** from the staff who clocked in that day (present or work-from-home are marked for you)
   - record **action items and resolutions** with the person responsible and a deadline
   - write the **meeting notes** and enter the **Barangay Secretary** and **Punong Barangay** names for the approval lines
   - **export the minutes to Word** as a formatted document with attendance, notes, action items, and signature lines
+### For the Barangay Secretary
+- After verifying their email, new staff accounts are asked to **select a barangay position**. For now the only choice is **Barangay Secretary** (appointed by the Punong Barangay with the concurrence of the Sangguniang Barangay), who manages official records, meeting minutes, certification requests, and inhabitant data.
+- The menu **adapts to the position**: a Barangay Secretary sees **Barangay Meetings** and **Certification Requests** (and a link back to their own dashboard), but not the admin-only pages.
+- **Certification requests**: record a resident's request (clearance, residency, indigency, good moral character, business clearance, other), then move it through *pending → processing → approved → released* (or *rejected*).
+- Everything the Secretary does is recorded in the **Activity Log**.
+
 ### Platform
 - **Secure registration** with a 6-digit email verification code, password confirmation, and an optional admin code for creating admin accounts
-- **Role-based access** (admin and staff), backed by Supabase Row Level Security
+- **Role- and position-based access** (admin, staff, and staff with a barangay position), backed by Supabase Row Level Security
 - **ID-number kiosk** for clocking in and out (built into the app at `/kiosk`, and also available as a standalone app in [`kiosk/`](kiosk/README.md))
 - **Offline support**: installable PWA with a service worker, a local queue for actions taken offline, and automatic sync when the connection returns
 - **Philippine time by default**: all attendance dates and times use `Asia/Manila`, regardless of where the server runs
@@ -98,10 +106,11 @@ Create `.env.local` locally, and add the same variables under **Settings → Env
  
 ## Database setup
  
-BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, `meeting_minutes`, and `meeting_action_items`.
+BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, `meeting_minutes`, `meeting_action_items`, `certification_requests`, and `activity_log`.
  
 - Meeting tables: see [DATABASE_SETUP.md](DATABASE_SETUP.md)
-- Action items, approval names, and admin-only policies for the meeting tables: run [docs/sql/supabase_meeting_inputs.sql](docs/sql/supabase_meeting_inputs.sql)
+- Action items and approval names for meetings: run [docs/sql/supabase_meeting_inputs.sql](docs/sql/supabase_meeting_inputs.sql)
+- Barangay positions, certification requests, the audit log, and the Secretary's access to the meeting tables: run [docs/sql/supabase_positions_certifications.sql](docs/sql/supabase_positions_certifications.sql) (after the script above)
 - Table definitions for `profiles`, `attendance`, and `leave_requests`: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - Older one-off setup and migration guides: [`docs/archive/`](docs/archive/)
 Run SQL in **Supabase → SQL Editor**. Columns added after the initial schema:
@@ -127,16 +136,18 @@ Row Level Security (RLS) should be **enabled** on every table. The intended acce
 |---|---|---|
 | `attendance` | Read, create, and update their own rows | Read and edit all rows |
 | `leave_requests` | Read their own; create their own as `pending`; delete their own pending requests | Read, approve, reject, and delete all |
-| `meetings`, `meeting_minutes`, `meeting_attendees`, `meeting_action_items` | No access | Full access |
+| `meetings`, `meeting_minutes`, `meeting_attendees`, `meeting_action_items` | No access (Barangay Secretary: full access) | Full access |
+| `certification_requests` | No access (Barangay Secretary: read, create, update) | Full access, including delete |
+| `activity_log` | No access | Read only. Entries are written by the server and cannot be edited or deleted. |
  
-Server actions and the kiosk use the **service-role key**, which bypasses RLS, so they are unaffected by these policies. Because of that, keep the service-role key strictly server-side. Run Supabase's **Advisors → Security Advisor** after any schema change to catch tables without RLS or policies that are too permissive.
+Only an administrator can change `position` fields on a profile; a database trigger enforces this even for direct API calls. Server actions and the kiosk use the **service-role key**, which bypasses RLS, so they are unaffected by these policies. Because of that, keep the service-role key strictly server-side. Run Supabase's **Advisors → Security Advisor** after any schema change to catch tables without RLS or policies that are too permissive.
  
 ## How registration and verification work
  
 1. A person registers with name, email, password (minimum 8 characters, entered twice), and optionally the admin code.
 2. The server creates the account and emails a **6-digit code** that expires in **10 minutes**.
 3. The person enters the code on the verification screen. After **5 wrong attempts** the code is discarded and a new one must be requested. **Resend** is available after a 60-second cooldown.
-4. On success the account is confirmed, the person is signed in automatically, and they are taken to the staff or admin dashboard.
+4. On success the account is confirmed and the person is signed in automatically. Staff are then asked to **select their barangay position** (they can skip, and an admin can assign one later); admins go straight to the admin dashboard.
 Only a keyed hash of the code is stored, and the code is never sent to the browser. If someone closes the page before verifying, signing in shows an **Enter verification code** link (`/verify-code`).
  
 Staff accounts created by an admin under **Manage Staff → Add** use a verification **link** (`/verify-email`) instead of a code.
@@ -151,6 +162,9 @@ app/
   dashboard/               Staff dashboard, leave requests, attendance calendar
     admin/                 Admin dashboard: attendance, staff, meetings, profile
       meetings/            Scheduling, attendees, action items, minutes, Word export
+      certifications/      Certification requests (admin and Barangay Secretary)
+      activity/            Audit log (admin only)
+  onboarding/position/     Barangay position selection after verification
   kiosk/                   ID-number clock in/out
   diagnostics/             Environment and database checks
   api/                     Diagnostics, offline sync, and email verification routes
@@ -159,6 +173,9 @@ lib/
   email/                   Email sending and verification-code helpers
   offline/, realtime/      Offline queue/sync and Supabase realtime hooks
   utils/datetime.ts        Time zone helpers (Asia/Manila)
+  positions.ts             Barangay positions and which sections each may open
+  auth/access.ts           Current profile and access checks for pages and server actions
+  audit.ts                 Writes the activity log
 kiosk/                     Standalone kiosk app (runs on port 3001)
 public/                    PWA manifest, service worker, offline page
 docs/                      Audit report, SQL scripts (docs/sql), and archived guides

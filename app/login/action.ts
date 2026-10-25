@@ -73,7 +73,20 @@ export async function login(formData: FormData) {
 
     // If database says 'admin' -> go to /dashboard/admin
     // Otherwise -> go to /dashboard (staff dashboard)
-    const redirectUrl = profile.role === 'admin' ? '/dashboard/admin' : '/dashboard'
+    let redirectUrl = profile.role === 'admin' ? '/dashboard/admin' : '/dashboard'
+
+    // Staff who have not chosen their barangay position yet go to the onboarding screen first.
+    // (A separate, tolerant query: it simply returns nothing if the column does not exist yet.)
+    if (profile.role !== 'admin') {
+      const { data: onboarding } = await supabase
+        .from('profiles')
+        .select('position_prompt_pending')
+        .eq('id', authData.user.id)
+        .maybeSingle()
+      if (onboarding?.position_prompt_pending) {
+        redirectUrl = '/onboarding/position'
+      }
+    }
     
     // Revalidate paths to ensure user data is fresh
     revalidatePath('/', 'layout')

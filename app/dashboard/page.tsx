@@ -7,6 +7,8 @@ import CalendarGrid from './CalendarGrid';
 import ActionButton from './ActionButton';
 import WFHButton from './WFHButton';
 import LeaveRequestSection from './components/LeaveRequestSection';
+import PositionTools from './components/PositionTools';
+import { positionLabel } from '@/lib/positions';
 import { DashboardRealtime } from './DashboardRealtime'; 
 
 export default async function DashboardPage() {
@@ -26,6 +28,11 @@ export default async function DashboardPage() {
   // Verify user is not admin (admins should use /dashboard/admin)
   if (profile?.role === 'admin') {
     redirect('/dashboard/admin');
+  }
+
+  // New staff choose their barangay position first
+  if (profile?.position_prompt_pending) {
+    redirect('/onboarding/position');
   }
 
   const { data: attendance } = await supabase
@@ -80,21 +87,30 @@ export default async function DashboardPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Account Details Sidebar */}
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 h-fit">
-            <div className="flex items-center gap-3 mb-4 text-blue-600 font-semibold border-b pb-2">
-              <User size={20} />
-              <h2>Account Details</h2>
-            </div>
-            <div className="space-y-4">
-              <div className="p-3 bg-gray-50 rounded-lg">
-                <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Full Name</p>
-                <p className="font-medium text-gray-900">{profile?.first_name} {profile?.last_name}</p>
+          <div className="space-y-6 h-fit">
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 h-fit">
+              <div className="flex items-center gap-3 mb-4 text-blue-600 font-semibold border-b pb-2">
+                <User size={20} />
+                <h2>Account Details</h2>
               </div>
-              <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg">
-                <p className="text-xs text-blue-500 font-bold uppercase tracking-wider">Official ID</p>
-                <p className="font-mono font-bold text-blue-700 text-xl">{profile?.unique_id_number}</p>
+              <div className="space-y-4">
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">Full Name</p>
+                  <p className="font-medium text-gray-900">{profile?.first_name} {profile?.last_name}</p>
+                </div>
+                <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg">
+                  <p className="text-xs text-blue-500 font-bold uppercase tracking-wider">Official ID</p>
+                  <p className="font-mono font-bold text-blue-700 text-xl">{profile?.unique_id_number}</p>
+                </div>
+                {positionLabel(profile?.position) && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
+                    <p className="text-xs text-emerald-600 font-bold uppercase tracking-wider">Barangay Position</p>
+                    <p className="font-bold text-emerald-800">{positionLabel(profile?.position)}</p>
+                  </div>
+                )}
               </div>
             </div>
+            <PositionTools position={profile?.position} />
           </div>
 
           {/* Main Attendance Section */}

@@ -5,6 +5,7 @@ import ExportButton from './ExportButton';
 import { AdminReportRealtime } from './AdminReportRealtime';
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
+import { requireSection } from '@/lib/auth/access';
 
 // Helper function to format time consistently using ISO string parsing
 // This prevents hydration mismatch by using UTC time
@@ -26,6 +27,9 @@ export default async function AdminReportingPage({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
+  // Only admins see the attendance report (position holders are sent to their dashboard)
+  await requireSection('admin');
+
   // Verify admin access
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

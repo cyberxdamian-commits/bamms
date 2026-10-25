@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { Users, Calendar } from 'lucide-react'
 import LeaveRequestsManagement from './LeaveRequestsManagement'
 import { createClient } from '@supabase/supabase-js'
+import { POSITIONS } from '@/lib/positions'
+import { setStaffPosition } from './positionActions'
 
 interface StaffMember {
   id: string
@@ -12,6 +14,7 @@ interface StaffMember {
   email: string
   unique_id_number: string
   role: string
+  position: string | null
 }
 
 export default function StaffManagementPage() {
@@ -19,6 +22,8 @@ export default function StaffManagementPage() {
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [positionError, setPositionError] = useState<string | null>(null)
+  const [savingPositionId, setSavingPositionId] = useState<string | null>(null)
 
   useEffect(() => {
     const fetchStaff = async () => {
@@ -30,7 +35,7 @@ export default function StaffManagementPage() {
 
         const { data, error: fetchError } = await supabase
           .from('profiles')
-          .select('id, first_name, last_name, email, unique_id_number, role')
+          .select('id, first_name, last_name, email, unique_id_number, role, position')
           .eq('role', 'staff')
           .order('first_name', { ascending: true })
 
@@ -48,6 +53,21 @@ export default function StaffManagementPage() {
 
     fetchStaff()
   }, [])
+
+  const handlePositionChange = async (staffId: string, value: string) => {
+    const previous = staffList
+    setPositionError(null)
+    setSavingPositionId(staffId)
+    // Show the change right away, then confirm with the server
+    setStaffList((list) => list.map((m) => (m.id === staffId ? { ...m, position: value || null } : m)))
+
+    const result = await setStaffPosition(staffId, value)
+    if (!result.success) {
+      setStaffList(previous)
+      setPositionError(result.error || 'Could not change the position.')
+    }
+    setSavingPositionId(null)
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 font-sans">
@@ -101,6 +121,11 @@ export default function StaffManagementPage() {
       {/* Tab Content */}
       {activeTab === 'staff' ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+          {positionError && (
+            <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm text-red-700 font-medium">{positionError}</p>
+            </div>
+          )}
           <div className="p-6 border-b border-gray-200 flex items-center">
             <div className="flex items-center gap-3 text-blue-600 font-bold uppercase tracking-widest text-[10px]">
               <Users size={20} />
@@ -117,6 +142,7 @@ export default function StaffManagementPage() {
                   <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-600 uppercase tracking-widest">ID Number</th>
                   <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-600 uppercase tracking-widest">Email</th>
                   <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-600 uppercase tracking-widest">Role</th>
+                  <th className="px-6 py-4 text-left text-[10px] font-bold text-gray-600 uppercase tracking-widest">Barangay Position</th>
                 </tr>
               </thead>
               <tbody suppressHydrationWarning>
@@ -135,6 +161,22 @@ export default function StaffManagementPage() {
                       <span className="inline-block bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold uppercase">
                         {staff.role}
                       </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <select
+                        value={staff.position ?? ''}
+                        disabled={savingPositionId === staff.id}
+                        onChange={(e) => handlePositionChange(staff.id, e.target.value)}
+                        aria-label={`Barangay position of ${staff.first_name} ${staff.last_name}`}
+                        className="px-3 py-2 border border-gray-300 bg-white rounded-lg text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                      >
+                        <option value="">— None —</option>
+                        {Object.values(POSITIONS).map((p) => (
+                          <option key={p.key} value={p.key}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                   </tr>
                 ))}

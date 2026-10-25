@@ -3,6 +3,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import type { ActionItemInput, ActionItemKind, Presence } from './types';
+import { assertAccess } from '@/lib/auth/access';
+import { logActivity } from '@/lib/audit';
+import { createServiceClient } from '@/lib/supabase/service';
 
 // Supabase errors are plain objects (not `Error` instances), so `error instanceof Error`
 // was always false and hid the real reason. This pulls out the useful message.
@@ -50,6 +53,7 @@ export async function createMeeting(data: CreateMeetingData) {
   const supabase = await createClient();
   
   try {
+    const actor = await assertAccess('meetings');
     const { data: meeting, error } = await supabase
       .from('meetings')
       .insert([
@@ -60,12 +64,23 @@ export async function createMeeting(data: CreateMeetingData) {
           venue: data.venue,
           agenda: data.agenda,
           status: 'Scheduled',
+          created_by: actor.id,
           created_at: new Date().toISOString(),
         }
       ])
       .select();
 
     if (error) throw error;
+
+    await logActivity({
+      actor,
+      action: 'meeting.created',
+      entityType: 'meeting',
+      entityId: meeting?.[0]?.id ?? null,
+      summary: `Scheduled the meeting "${data.title}" for ${data.date}`,
+      details: { date: data.date, time: data.time, venue: data.venue },
+    });
+
     revalidatePath('/dashboard/admin/meetings');
     return { success: true, data: meeting };
   } catch (error) {
@@ -77,6 +92,7 @@ export async function getMeetings() {
   const supabase = await createClient();
   
   try {
+    await assertAccess('meetings');
     const { data, error } = await supabase
       .from('meetings')
       .select('*')
@@ -93,6 +109,14 @@ export async function updateMeeting(id: string, data: UpdateMeetingData) {
   const supabase = await createClient();
   
   try {
+    const actor = await assertAccess('meetings');
+    // What the meeting looked like before, for the audit log
+    const { data: before } = await supabase
+      .from('meetings')
+      .select('title, status')
+      .eq('id', id)
+      .maybeSingle();
+
     // If status is being set to 'Completed', add completed_at timestamp
     const updateData = { ...data };
     if (data.status === 'Completed') {
@@ -115,6 +139,19 @@ export async function updateMeeting(id: string, data: UpdateMeetingData) {
       );
     }
 
+    const label = before?.title ? `"${before.title}"` : 'a meeting';
+    const statusChanged = !!data.status && !!before?.status && data.status !== before.status;
+    await logActivity({
+      actor,
+      action: statusChanged ? 'meeting.status_changed' : 'meeting.updated',
+      entityType: 'meeting',
+      entityId: id,
+      summary: statusChanged
+        ? `Changed the status of ${label} from ${before?.status} to ${data.status}`
+        : `Updated the meeting ${label}`,
+      details: statusChanged ? { from: before?.status, to: data.status } : {},
+    });
+
     revalidatePath('/dashboard/admin/meetings');
     return { success: true };
   } catch (error) {
@@ -126,12 +163,13 @@ export async function deleteMeeting(id: string) {
   const supabase = await createClient();
   
   try {
+    const actor = await assertAccess('meetings');
     console.log('Server action: Deleting meeting with ID:', id);
     
     // Verify the meeting exists first
     const { data: meeting, error: fetchError } = await supabase
       .from('meetings')
-      .select('id')
+      .select('id, title')
       .eq('id', id)
       .single();
 
@@ -174,6 +212,14 @@ export async function deleteMeeting(id: string) {
     }
     
     console.log('Meeting deleted successfully');
+
+    await logActivity({
+      actor,
+      action: 'meeting.deleted',
+      entityType: 'meeting',
+      entityId: id,
+      summary: `Deleted the meeting "${meeting.title}"`,
+    });
     revalidatePath('/dashboard/admin/meetings');
     
     return { success: true };
@@ -188,6 +234,7 @@ export async function addMeetingAttendee(meetingId: string, staffId: string) {
   const supabase = await createClient();
   
   try {
+    await assertAccess('meetings');
     const { data, error } = await supabase
       .from('meeting_attendees')
       .insert([
@@ -207,9 +254,12 @@ export async function addMeetingAttendee(meetingId: string, staffId: string) {
 }
 
 export async function getMeetingAttendees(meetingId: string) {
-  const supabase = await createClient();
+  // Reads other people's profiles/attendance, so it uses the service client. The access check
+  // at the top of the try block runs first.
+  const supabase = createServiceClient();
   
   try {
+    await assertAccess('meetings');
     // Get manually added attendees only
     const { data: manualAttendees, error: attendeesError } = await supabase
       .from('meeting_attendees')
@@ -277,6 +327,7 @@ export async function removeMeetingAttendee(attendeeId: string) {
   const supabase = await createClient();
   
   try {
+    await assertAccess('meetings');
     // Check if this is an auto-added attendee (from check-in)
     // Auto-added attendees have IDs like "checkin_UUID" which don't exist in the database
     if (attendeeId.startsWith('checkin_')) {
@@ -296,6 +347,15 @@ export async function removeMeetingAttendee(attendeeId: string) {
   }
 }
 
+/** `"Title"` of a meeting for audit sentences (falls back to "a meeting"). */
+async function meetingLabel(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  meetingId: string
+): Promise<string> {
+  const { data } = await supabase.from('meetings').select('title').eq('id', meetingId).maybeSingle();
+  return data?.title ? `"${data.title}"` : 'a meeting';
+}
+
 const MAX_NAME_LENGTH = 120;
 const MAX_ACTION_ITEMS = 50;
 const MAX_ITEM_TEXT = 1000;
@@ -313,11 +373,13 @@ export async function saveMeetingMinutes(
   const supabase = await createClient();
 
   try {
+    const actor = await assertAccess('meetings');
     const fields = {
       notes,
       // Names printed on the approval lines of the exported minutes
       prepared_by: cleanText(preparedBy, MAX_NAME_LENGTH) || null, // Barangay Secretary
       noted_by: cleanText(notedBy, MAX_NAME_LENGTH) || null, // Punong Barangay
+      updated_by: actor.id,
     };
 
     // Check if minutes already exist for this meeting (maybeSingle => no error when 0 rows)
@@ -352,6 +414,14 @@ export async function saveMeetingMinutes(
       if (error) throw error;
     }
 
+    await logActivity({
+      actor,
+      action: 'minutes.saved',
+      entityType: 'meeting_minutes',
+      entityId: meetingId,
+      summary: `Saved the minutes for ${await meetingLabel(supabase, meetingId)}`,
+    });
+
     revalidatePath('/dashboard/admin/meetings');
     return { success: true };
   } catch (error) {
@@ -364,6 +434,7 @@ export async function getMeetingMinutes(meetingId: string) {
   const supabase = await createClient();
 
   try {
+    await assertAccess('meetings');
     const { data, error } = await supabase
       .from('meeting_minutes')
       .select('*')
@@ -387,6 +458,7 @@ export async function getLastSignatories() {
   const supabase = await createClient();
 
   try {
+    await assertAccess('meetings');
     const { data, error } = await supabase
       .from('meeting_minutes')
       .select('prepared_by, noted_by, updated_at')
@@ -409,9 +481,12 @@ export async function getLastSignatories() {
  * (on-site or work-from-home) on the meeting date.
  */
 export async function getAttendeeCandidates(meetingDate: string) {
-  const supabase = await createClient();
+  // Reads other people's profiles/attendance, so it uses the service client. The access check
+  // at the top of the try block runs first.
+  const supabase = createServiceClient();
 
   try {
+    await assertAccess('meetings');
     const { data: people, error: peopleError } = await supabase
       .from('profiles')
       .select('id, first_name, last_name, unique_id_number, email, role')
@@ -448,6 +523,7 @@ export async function setMeetingAttendees(meetingId: string, staffIds: string[])
   const supabase = await createClient();
 
   try {
+    const actor = await assertAccess('meetings');
     const wanted = Array.from(
       new Set((Array.isArray(staffIds) ? staffIds : []).filter((id) => typeof id === 'string' && id))
     );
@@ -478,6 +554,15 @@ export async function setMeetingAttendees(meetingId: string, staffIds: string[])
       if (error) throw error;
     }
 
+    await logActivity({
+      actor,
+      action: 'attendees.updated',
+      entityType: 'meeting',
+      entityId: meetingId,
+      summary: `Set ${wanted.length} attendee${wanted.length === 1 ? '' : 's'} for ${await meetingLabel(supabase, meetingId)}`,
+      details: { added: toAdd.length, removed: toRemove.length },
+    });
+
     revalidatePath('/dashboard/admin/meetings');
     return { success: true, count: wanted.length };
   } catch (error) {
@@ -490,6 +575,7 @@ export async function getMeetingActionItems(meetingId: string) {
   const supabase = await createClient();
 
   try {
+    await assertAccess('meetings');
     const { data, error } = await supabase
       .from('meeting_action_items')
       .select('*')
@@ -521,6 +607,7 @@ export async function saveMeetingActionItems(meetingId: string, items: ActionIte
   const supabase = await createClient();
 
   try {
+    const actor = await assertAccess('meetings');
     const cleaned = (Array.isArray(items) ? items : [])
       .map((item) => ({
         kind: (item?.kind === 'resolution' ? 'resolution' : 'action') as ActionItemKind,
@@ -565,6 +652,15 @@ export async function saveMeetingActionItems(meetingId: string, items: ActionIte
         .in('id', oldIds);
       if (deleteError) throw deleteError;
     }
+
+    await logActivity({
+      actor,
+      action: 'action_items.saved',
+      entityType: 'meeting',
+      entityId: meetingId,
+      summary: `Saved ${cleaned.length} action item${cleaned.length === 1 ? '' : 's'} / resolution${cleaned.length === 1 ? '' : 's'} for ${await meetingLabel(supabase, meetingId)}`,
+      details: { count: cleaned.length },
+    });
 
     revalidatePath('/dashboard/admin/meetings');
     return { success: true, count: cleaned.length };
