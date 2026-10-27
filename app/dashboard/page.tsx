@@ -7,7 +7,7 @@ import CalendarGrid from './CalendarGrid';
 import ActionButton from './ActionButton';
 import WFHButton from './WFHButton';
 import LeaveRequestSection from './components/LeaveRequestSection';
-import PositionTools from './components/PositionTools';
+import PositionPanel from './components/PositionPanel';
 import { positionLabel } from '@/lib/positions';
 import { DashboardRealtime } from './DashboardRealtime'; 
 
@@ -110,7 +110,7 @@ export default async function DashboardPage() {
                 )}
               </div>
             </div>
-            <PositionTools position={profile?.position} />
+            <PositionPanel profileId={profile?.id} position={profile?.position} />
           </div>
 
           {/* Main Attendance Section */}

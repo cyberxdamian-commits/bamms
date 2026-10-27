@@ -8,6 +8,7 @@ import {
   User,
   FileCheck,
   History,
+  UserCheck,
   ArrowLeft,
   BadgeCheck,
   type LucideIcon,
@@ -17,6 +18,7 @@ import { signOut as staffSignOut } from '@/app/login/action';
 import { getCurrentProfile, fullName } from '@/lib/auth/access';
 import { canAccessSection, positionLabel, type Section } from '@/lib/positions';
 import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
 
 export const revalidate = 0;
 
@@ -34,6 +36,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard/admin/attendance', label: 'Attendance Report', section: 'admin', Icon: ClipboardList, iconColor: 'text-blue-400' },
   { href: '/dashboard/admin/staff', label: 'Manage Staff', section: 'admin', Icon: Users, iconColor: 'text-emerald-400' },
+  { href: '/dashboard/admin/position-requests', label: 'Position Requests', section: 'admin', Icon: UserCheck, iconColor: 'text-teal-400' },
   { href: '/dashboard/admin/meetings', label: 'Barangay Meetings', section: 'meetings', Icon: Calendar, iconColor: 'text-purple-400' },
   { href: '/dashboard/admin/certifications', label: 'Certification Requests', section: 'certifications', Icon: FileCheck, iconColor: 'text-amber-400' },
   { href: '/dashboard/admin/activity', label: 'Activity Log', section: 'admin', Icon: History, iconColor: 'text-rose-400' },
@@ -52,6 +55,17 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   // A signed-in person with nothing to open here belongs on the staff dashboard
   if (visibleItems.length === 0) redirect('/dashboard');
+
+  // Number of position requests waiting for an administrator (shown as a badge)
+  let pendingRequests = 0;
+  if (isAdmin) {
+    const supabase = await createClient();
+    const { count } = await supabase
+      .from('position_requests')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'pending');
+    pendingRequests = count ?? 0;
+  }
 
   // Admins sign out to the admin portal; position holders to the regular sign-in
   const logoutAction = isAdmin ? adminSignOut.bind(null, '/login?role=admin') : staffSignOut;
@@ -80,6 +94,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               >
                 <Icon size={18} className={`${iconColor} group-hover:scale-110 transition-transform`} />
                 <span className="text-sm font-medium">{label}</span>
+                {href === '/dashboard/admin/position-requests' && pendingRequests > 0 && (
+                  <span className="ml-auto bg-rose-500 text-white text-[10px] font-black rounded-full px-2 py-0.5 min-w-[20px] text-center">
+                    {pendingRequests}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>

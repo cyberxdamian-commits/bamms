@@ -4,9 +4,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { BadgeCheck, Check, Loader2 } from 'lucide-react'
 import { POSITIONS, SELECTABLE_POSITIONS, type PositionKey } from '@/lib/positions'
-import { selectPosition, skipPositionSelection } from './actions'
+import { requestPosition, skipPositionSelection } from './actions'
 
-export default function PositionSelectForm({ firstName }: { firstName: string }) {
+export default function PositionSelectForm({
+  firstName,
+  rejectedNote,
+  wasRejected,
+}: {
+  firstName: string
+  /** Shown when the person's previous request was rejected */
+  rejectedNote?: string | null
+  wasRejected?: boolean
+}) {
   const router = useRouter()
   const [selected, setSelected] = useState<PositionKey | null>(null)
   const [saving, setSaving] = useState(false)
@@ -20,7 +29,7 @@ export default function PositionSelectForm({ firstName }: { firstName: string })
     setSaving(true)
     setError(null)
     try {
-      const result = await selectPosition(selected)
+      const result = await requestPosition(selected)
       if (result.success && result.redirectUrl) {
         router.push(result.redirectUrl)
         router.refresh()
@@ -56,10 +65,21 @@ export default function PositionSelectForm({ firstName }: { firstName: string })
   return (
     <div className="bg-white/10 backdrop-blur-md p-8 rounded-3xl shadow-2xl w-full max-w-lg border border-white/20 text-white">
       <h1 className="text-2xl font-black uppercase text-center mb-2">Select Your Position</h1>
-      <p className="text-blue-100 text-sm text-center mb-6">
-        Welcome, {firstName}! Choose your barangay position. It decides which tools appear in your
-        menu.
+      <p className="text-blue-100 text-sm text-center mb-2">
+        Welcome, {firstName}! Choose the barangay position you hold.
       </p>
+      <p className="text-blue-200/80 text-xs text-center mb-6">
+        This sends a <b>request</b>. You get access to that position&apos;s tools only after an
+        administrator approves it.
+      </p>
+
+      {wasRejected && (
+        <div className="mb-4 p-3 bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs rounded-lg">
+          <p className="font-bold">Your previous request was not approved.</p>
+          {rejectedNote && <p className="mt-1">Reason: {rejectedNote}</p>}
+          <p className="mt-1">You can submit a new request below.</p>
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 text-red-300 text-xs font-bold rounded-lg">
@@ -123,7 +143,7 @@ export default function PositionSelectForm({ firstName }: { firstName: string })
         disabled={!selected || busy}
         className="mt-6 w-full bg-blue-600 hover:bg-blue-500 py-4 rounded-xl font-bold uppercase tracking-widest transition-all disabled:opacity-50 flex items-center justify-center gap-2"
       >
-        {saving ? <Loader2 size={18} className="animate-spin" /> : 'Confirm Position'}
+        {saving ? <Loader2 size={18} className="animate-spin" /> : 'Request Position'}
       </button>
 
       <button
@@ -136,7 +156,7 @@ export default function PositionSelectForm({ firstName }: { firstName: string })
       </button>
 
       <p className="text-[11px] text-blue-300/70 text-center mt-4">
-        An administrator can review and change position assignments at any time.
+        Pending requests are reviewed by an administrator, such as the Punong Barangay.
       </p>
     </div>
   )

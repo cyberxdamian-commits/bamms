@@ -14,7 +14,6 @@ export default function RegisterPage() {
   const [success, setSuccess] = useState(false)
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
   const [emailSent, setEmailSent] = useState(true)
-  const [showAdminCode, setShowAdminCode] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -150,16 +149,6 @@ export default function RegisterPage() {
               {passwordsMatch ? '✓ Passwords match' : '✗ Passwords do not match'}
             </p>
           )}
-          <div className="relative">
-            <input name="adminCode" type={showAdminCode ? "text" : "password"} placeholder="Admin Code (Optional)" className="w-full bg-[#1A4480] border border-blue-400/30 p-3 pr-10 rounded-xl text-white outline-none focus:border-blue-300" />
-            <button
-              type="button"
-              onClick={() => setShowAdminCode(!showAdminCode)}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-300 hover:text-blue-100 transition-colors"
-            >
-              {showAdminCode ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
           
           <button 
             disabled={loading}

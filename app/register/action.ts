@@ -27,7 +27,6 @@ export async function signUp(formData: FormData) {
     const password = formData.get('password') as string
     const first_name = formData.get('firstName') as string
     const last_name = formData.get('lastName') as string
-    const adminCode = formData.get('adminCode') as string
 
     // Validate inputs
     if (!email || !password || !first_name || !last_name) {
@@ -54,11 +53,10 @@ export async function signUp(formData: FormData) {
       }
     }
 
-    const SECRET_ADMIN_PASS = process.env.ADMIN_VERIFICATION_CODE || '';
-    if (!SECRET_ADMIN_PASS) {
-      console.warn('ADMIN_VERIFICATION_CODE not configured. Admin registration will be disabled.');
-    }
-    const userRole = adminCode && adminCode === SECRET_ADMIN_PASS ? 'admin' : 'staff';
+    // Public registration ALWAYS creates a standard staff account. Nothing sent from the
+    // browser can choose the role. Administrators are created by an existing administrator
+    // (Edit Staff) or, for the very first one, directly in the database.
+    const userRole = 'staff';
 
     try {
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -125,14 +123,12 @@ export async function signUp(formData: FormData) {
 
       // New staff accounts are asked to pick their barangay position after verifying.
       // (Best effort: if the position columns are not in the database yet, signing up still works.)
-      if (userRole !== 'admin') {
-        const { error: pendingError } = await supabase
-          .from('profiles')
-          .update({ position_prompt_pending: true })
-          .eq('id', authData.user.id);
-        if (pendingError) {
-          console.warn('Could not flag position onboarding:', pendingError.message);
-        }
+      const { error: pendingError } = await supabase
+        .from('profiles')
+        .update({ position_prompt_pending: true })
+        .eq('id', authData.user.id);
+      if (pendingError) {
+        console.warn('Could not flag position onboarding:', pendingError.message);
       }
 
       // Email the code

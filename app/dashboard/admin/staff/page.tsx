@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react'
 import { Users, Calendar } from 'lucide-react'
 import LeaveRequestsManagement from './LeaveRequestsManagement'
 import { createClient } from '@supabase/supabase-js'
-import { POSITIONS } from '@/lib/positions'
-import { setStaffPosition } from './positionActions'
+import { positionLabel } from '@/lib/positions'
+import { revokeStaffPosition } from './positionActions'
 
 interface StaffMember {
   id: string
@@ -54,17 +54,15 @@ export default function StaffManagementPage() {
     fetchStaff()
   }, [])
 
-  const handlePositionChange = async (staffId: string, value: string) => {
-    const previous = staffList
+  const handleRevoke = async (staffId: string, name: string) => {
+    if (!confirm(`Revoke the barangay position of ${name}?\n\nThey will lose access to its tools immediately.`)) return
     setPositionError(null)
     setSavingPositionId(staffId)
-    // Show the change right away, then confirm with the server
-    setStaffList((list) => list.map((m) => (m.id === staffId ? { ...m, position: value || null } : m)))
-
-    const result = await setStaffPosition(staffId, value)
-    if (!result.success) {
-      setStaffList(previous)
-      setPositionError(result.error || 'Could not change the position.')
+    const result = await revokeStaffPosition(staffId)
+    if (result.success) {
+      setStaffList((list) => list.map((m) => (m.id === staffId ? { ...m, position: null } : m)))
+    } else {
+      setPositionError(result.error || 'Could not revoke the position.')
     }
     setSavingPositionId(null)
   }
@@ -163,20 +161,22 @@ export default function StaffManagementPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <select
-                        value={staff.position ?? ''}
-                        disabled={savingPositionId === staff.id}
-                        onChange={(e) => handlePositionChange(staff.id, e.target.value)}
-                        aria-label={`Barangay position of ${staff.first_name} ${staff.last_name}`}
-                        className="px-3 py-2 border border-gray-300 bg-white rounded-lg text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                      >
-                        <option value="">— None —</option>
-                        {Object.values(POSITIONS).map((p) => (
-                          <option key={p.key} value={p.key}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
+                      {staff.position ? (
+                        <div className="flex items-center gap-3">
+                          <span className="inline-block bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider">
+                            {positionLabel(staff.position)}
+                          </span>
+                          <button
+                            onClick={() => handleRevoke(staff.id, `${staff.first_name} ${staff.last_name}`)}
+                            disabled={savingPositionId === staff.id}
+                            className="text-[11px] font-bold uppercase tracking-wider text-red-600 hover:text-red-800 disabled:opacity-50"
+                          >
+                            {savingPositionId === staff.id ? 'Revoking…' : 'Revoke'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-gray-400">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}

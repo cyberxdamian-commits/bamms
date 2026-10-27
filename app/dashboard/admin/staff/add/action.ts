@@ -2,6 +2,8 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { generateVerificationToken, getTokenExpirationTime, sendVerificationEmail } from '@/lib/email/emailService'
+import { assertAccess } from '@/lib/auth/access'
+import { logActivity } from '@/lib/audit'
 
 async function createAdminClient() {
   return createClient(
@@ -11,13 +13,22 @@ async function createAdminClient() {
 }
 
 export async function addStaffMember(formData: FormData) {
+  // This action uses the service-role key, so it must only ever run for a signed-in administrator.
+  let actor
+  try {
+    actor = await assertAccess('admin')
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : 'You do not have permission to do this.' }
+  }
+
   const supabase = await createAdminClient()
   const firstName = formData.get('firstName') as string
   const lastName = formData.get('lastName') as string
   const email = formData.get('email') as string
   const uniqueId = formData.get('uniqueId') as string
   const password = formData.get('password') as string
-  const role = formData.get('role') as string || 'staff'
+  // Only the two known roles are accepted; anything else becomes a standard staff account
+  const role = formData.get('role') === 'admin' ? 'admin' : 'staff'
 
   // Generate verification token
   const verificationToken = generateVerificationToken()
@@ -66,6 +77,15 @@ export async function addStaffMember(formData: FormData) {
     if (!emailResult.success) {
       console.warn('Email send warning:', emailResult.message)
     }
+
+    await logActivity({
+      actor,
+      action: 'staff.created',
+      entityType: 'profile',
+      entityId: authData.user.id,
+      summary: `Created ${role === 'admin' ? 'an administrator' : 'a staff'} account for ${firstName} ${lastName}`,
+      details: { role },
+    })
 
     return { 
       success: true, 

@@ -1,12 +1,28 @@
 'use server'
 
 import { createClient } from '@supabase/supabase-js'
+import { assertAccess, getCurrentProfile } from '@/lib/auth/access'
 
 async function createAdminClient() {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   )
+}
+
+/**
+ * These actions use the service-role key, which bypasses every database rule, so each one
+ * checks who is calling BEFORE it touches data.
+ *  - own-data actions: the caller must be that staff member (or an administrator)
+ *  - review/list-all actions: administrators only
+ */
+async function assertSelfOrAdmin(staffId: string) {
+  const caller = await getCurrentProfile()
+  if (!caller) throw new Error('Please sign in again.')
+  if (caller.role !== 'admin' && caller.id !== staffId) {
+    throw new Error('You can only access your own leave requests.')
+  }
+  return caller
 }
 
 // Submit a leave request
@@ -20,6 +36,7 @@ export async function submitLeaveRequest(formData: FormData) {
   const reason = formData.get('reason') as string
 
   try {
+    await assertSelfOrAdmin(staffId)
     // Validate dates
     if (new Date(endDate) < new Date(startDate)) {
       return { success: false, error: 'End date must be after start date' }
@@ -59,6 +76,7 @@ export async function getStaffLeaveRequests(staffId: string) {
   const supabase = await createAdminClient()
 
   try {
+    await assertSelfOrAdmin(staffId)
     const { data, error } = await supabase
       .from('leave_requests')
       .select('*')
@@ -82,6 +100,7 @@ export async function getPendingLeaveRequests() {
   const supabase = await createAdminClient()
 
   try {
+    await assertAccess('admin')
     const { data, error } = await supabase
       .from('leave_requests')
       .select('*, profiles(id, first_name, last_name, unique_id_number, email)')
@@ -105,6 +124,7 @@ export async function approveLeaveRequest(requestId: string, adminNotes?: string
   const supabase = await createAdminClient()
 
   try {
+    await assertAccess('admin')
     const { data, error } = await supabase
       .from('leave_requests')
       .update({
@@ -132,6 +152,7 @@ export async function rejectLeaveRequest(requestId: string, adminNotes?: string)
   const supabase = await createAdminClient()
 
   try {
+    await assertAccess('admin')
     const { data, error } = await supabase
       .from('leave_requests')
       .update({
@@ -159,6 +180,7 @@ export async function getAllLeaveRequests(statusFilter?: string) {
   const supabase = await createAdminClient()
 
   try {
+    await assertAccess('admin')
     let query = supabase
       .from('leave_requests')
       .select('*, profiles(id, first_name, last_name, unique_id_number, email)')

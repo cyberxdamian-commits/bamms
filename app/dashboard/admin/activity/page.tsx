@@ -11,6 +11,13 @@ const ACTIONS: Record<string, { label: string; badge: string }> = {
   'position.changed': { label: 'Position changed', badge: 'bg-emerald-100 text-emerald-800' },
   'position.cleared': { label: 'Position removed', badge: 'bg-gray-200 text-gray-700' },
   'position.skipped': { label: 'Position skipped', badge: 'bg-gray-200 text-gray-700' },
+  'position.requested': { label: 'Position requested', badge: 'bg-amber-100 text-amber-800' },
+  'position.approved': { label: 'Position approved', badge: 'bg-green-100 text-green-800' },
+  'position.rejected': { label: 'Position rejected', badge: 'bg-red-100 text-red-800' },
+  'position.revoked': { label: 'Position revoked', badge: 'bg-red-100 text-red-800' },
+  'role.changed': { label: 'Role changed', badge: 'bg-rose-100 text-rose-800' },
+  'staff.created': { label: 'Account created', badge: 'bg-sky-100 text-sky-800' },
+  'staff.deleted': { label: 'Account deleted', badge: 'bg-red-100 text-red-800' },
   'meeting.created': { label: 'Meeting scheduled', badge: 'bg-purple-100 text-purple-800' },
   'meeting.updated': { label: 'Meeting updated', badge: 'bg-purple-100 text-purple-800' },
   'meeting.status_changed': { label: 'Meeting status', badge: 'bg-purple-100 text-purple-800' },
@@ -35,6 +42,7 @@ const TYPES = [
   { key: 'meeting', label: 'Meetings' },
   { key: 'certification', label: 'Certification requests' },
   { key: 'position', label: 'Positions' },
+  { key: 'account', label: 'Accounts & roles' },
 ];
 
 function when(value: string): { day: string; time: string } {
@@ -76,6 +84,7 @@ export default async function ActivityLogPage({
   if (type === 'meeting') query = query.in('entity_type', ['meeting', 'meeting_minutes']);
   if (type === 'certification') query = query.eq('entity_type', 'certification_request');
   if (type === 'position') query = query.eq('entity_type', 'position');
+  if (type === 'account') query = query.eq('entity_type', 'profile');
 
   const [{ data: logs, error }, { data: holders }] = await Promise.all([
     query,

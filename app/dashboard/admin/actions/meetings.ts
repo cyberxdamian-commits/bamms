@@ -1,10 +1,12 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server';
+import { assertAccess } from '@/lib/auth/access';
 import { revalidatePath } from 'next/cache';
 
 // Meeting Attendees: Add Attendee
 export async function addMeetingAttendee(meetingId: string, staffId: string) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -22,6 +24,7 @@ export async function addMeetingAttendee(meetingId: string, staffId: string) {
 
 // Meeting Attendees: Remove Attendee
 export async function removeMeetingAttendee(attendeeId: string) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -39,6 +42,7 @@ export async function removeMeetingAttendee(attendeeId: string) {
 
 // Meeting Attendees: Get All Attendees (includes manual attendees + auto-added from check-ins)
 export async function getMeetingAttendees(meetingId: string) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   try {
@@ -144,6 +148,7 @@ export async function createMeeting(meetingData: {
   venue: string;
   agenda: string;
 }) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -179,6 +184,7 @@ export async function updateMeeting(
     status?: string;
   }
 ) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -197,6 +203,7 @@ export async function updateMeeting(
 
 // Delete Meeting
 export async function deleteMeeting(meetingId: string) {
+  await assertAccess('meetings'); // same rule as the database: admins and the Barangay Secretary
   const supabase = await createClient();
 
   const { error } = await supabase

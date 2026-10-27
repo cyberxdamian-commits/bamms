@@ -5,7 +5,8 @@ export type AuditEntityType =
   | 'position'
   | 'meeting'
   | 'meeting_minutes'
-  | 'certification_request';
+  | 'certification_request'
+  | 'profile';
 
 export interface AuditEntry {
   actor: CurrentProfile;
