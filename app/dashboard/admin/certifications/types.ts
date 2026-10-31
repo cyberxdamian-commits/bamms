@@ -19,4 +19,8 @@ export interface CertificationRecord extends CertificationInput {
   created_by_name: string;
   created_by_position: string;
   processed_by_name: string;
+  /** The administrator's decision */
+  review_note: string;
+  reviewed_at: string | null;
+  reviewed_by_name: string;
 }

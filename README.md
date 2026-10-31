@@ -13,9 +13,10 @@ It is built with Next.js and Supabase, deployed on Vercel, and works offline as 
 - **Leave form template** that can be downloaded as a Word document
 ### For administrators
 - **Live attendance report** (updates in real time) with **Excel export**
-- **Staff management**: add, view, edit, and review each staff member's attendance, and **assign, change, or remove a barangay position**
+- **Staff management**: add, view, edit, and review each staff member's attendance, and **assign a barangay position** (Barangay Secretary, Barangay Treasurer, SK Chairperson, Barangay Kagawad, Barangay Tanod, or Barangay Health Worker). New staff start **unassigned**.
 - **Certification requests**: full access, including deleting requests
-- **Activity Log**: an audit trail (who, what, when) of position assignments, meeting records, and certification requests, with filters for the Barangay Secretary
+- **Approvals**: review what the Barangay Secretary creates. **Approve or reject meetings and certification requests**; a badge in the menu shows how many are waiting. Rejections carry a reason the Secretary sees.
+- **Activity Log**: an audit trail (who, what, when) of position assignments, approvals, meeting records, and certification requests, with filters for the Barangay Secretary
 - **Leave request management**: approve or reject with notes, and export to Excel
 - **Barangay meetings**: schedule meetings and update their status (scheduled / completed / cancelled). For each meeting, admins can:
   - pick the **attendees** from the staff who clocked in that day (present or work-from-home are marked for you)
@@ -23,8 +24,10 @@ It is built with Next.js and Supabase, deployed on Vercel, and works offline as 
   - write the **meeting notes** and enter the **Barangay Secretary** and **Punong Barangay** names for the approval lines
   - **export the minutes to Word** as a formatted document with attendance, notes, action items, and signature lines
 ### For the Barangay Secretary
-- After verifying their email, new staff accounts are asked to **request a barangay position**. For now the only choice is **Barangay Secretary** (appointed by the Punong Barangay with the concurrence of the Sangguniang Barangay), who manages official records, meeting minutes, certification requests, and inhabitant data. The request grants nothing by itself: the person lands on a **Pending Approval** page until an administrator approves it.
+- New staff accounts start **unassigned**. The Super Admin (Punong Barangay) assigns their barangay position in **Manage Staff**; people cannot choose their own.
 - The menu **adapts to the position**: a Barangay Secretary sees **Barangay Meetings** and **Certification Requests** (and a link back to their own dashboard), but not the admin-only pages.
+- **Meetings** the Secretary creates stay *pending approval* until the Super Admin approves them. Editing an approved meeting sends it back for review.
+- **Certification requests** follow the same rule: the Secretary files them, the Super Admin approves or rejects, and the Secretary then **releases** an approved one (or fixes and resubmits a rejected one).
 - **Certification requests**: record a resident's request (clearance, residency, indigency, good moral character, business clearance, other), then move it through *pending → processing → approved → released* (or *rejected*).
 - Everything the Secretary does is recorded in the **Activity Log**.
 
@@ -105,12 +108,12 @@ Create `.env.local` locally, and add the same variables under **Settings → Env
  
 ## Database setup
  
-BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, `meeting_minutes`, `meeting_action_items`, `certification_requests`, `position_requests`, and `activity_log`.
+BAMMS uses these tables: `profiles`, `attendance`, `leave_requests`, `meetings`, `meeting_attendees`, `meeting_minutes`, `meeting_action_items`, `certification_requests`, and `activity_log`.
  
 - Meeting tables: see [DATABASE_SETUP.md](DATABASE_SETUP.md)
 - Action items and approval names for meetings: run [docs/sql/supabase_meeting_inputs.sql](docs/sql/supabase_meeting_inputs.sql)
 - Barangay positions, certification requests, the audit log, and the Secretary's access to the meeting tables: run [docs/sql/supabase_positions_certifications.sql](docs/sql/supabase_positions_certifications.sql) (after the script above)
-- The position **approval workflow** and the protected profile columns: run [docs/sql/supabase_position_approval.sql](docs/sql/supabase_position_approval.sql) (after the script above)
+- Admin-assigned positions, the approval rules for meetings and certification requests, and the protected profile columns: run [docs/sql/supabase_assignment_and_approvals.sql](docs/sql/supabase_assignment_and_approvals.sql) (after the script above)
 - Table definitions for `profiles`, `attendance`, and `leave_requests`: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - Older one-off setup and migration guides: [`docs/archive/`](docs/archive/)
 Run SQL in **Supabase → SQL Editor**. Columns added after the initial schema:
@@ -136,27 +139,29 @@ Row Level Security (RLS) should be **enabled** on every table. The intended acce
 |---|---|---|
 | `attendance` | Read, create, and update their own rows | Read and edit all rows |
 | `leave_requests` | Read their own; create their own as `pending`; delete their own pending requests | Read, approve, reject, and delete all |
-| `meetings`, `meeting_minutes`, `meeting_attendees`, `meeting_action_items` | No access (Barangay Secretary: full access) | Full access |
-| `certification_requests` | No access (Barangay Secretary: read, create, update) | Full access, including delete |
-| `position_requests` | Create and read their own (always as *pending*) | Read all; approve, reject, or revoke. Requests can never be deleted. |
+| `meetings` | No access (Barangay Secretary: create and edit; new meetings start *pending approval*; cannot delete an approved one) | Full access, including approving and rejecting |
+| `meeting_minutes`, `meeting_attendees`, `meeting_action_items` | No access (Barangay Secretary: full access) | Full access |
+| `certification_requests` | No access (Barangay Secretary: create, edit while open, release once approved; cannot approve) | Full access: approve, reject, release, delete |
 | `activity_log` | No access | Read only. Entries are written by the server and cannot be edited or deleted. |
  
 Only an administrator can change `role`, `position`, or `email_verified` on a profile; a database trigger enforces this even for direct API calls, and a profile created through the API always starts as an unverified `staff` account. Server actions and the kiosk use the **service-role key**, which bypasses RLS, so they are unaffected by these policies. Because of that, keep the service-role key strictly server-side. Run Supabase's **Advisors → Security Advisor** after any schema change to catch tables without RLS or policies that are too permissive.
  
-## Roles, positions, and the approval workflow
+## Roles, positions, and approvals
 
 | Who | How they get it | What they can open |
 |---|---|---|
-| **Staff** | Anyone who registers | Their own dashboard, attendance, and leave requests |
-| **Barangay Secretary** (a position) | Request it, then an administrator **approves** | Staff access, plus Barangay Meetings and Certification Requests |
-| **Administrator** | Another administrator changes the role in **Manage Staff → Edit** | Everything |
+| **Super Admin** (the Punong Barangay) | Another Super Admin changes the role in **Manage Staff → Edit** (the first one is created in the database, see below) | Everything, and the only one who assigns positions and approves records |
+| **Staff** | Anyone who registers. They start **unassigned**, waiting for the Super Admin to choose their position | Their own dashboard, attendance, and leave requests |
+| **Barangay Secretary** (a position) | The Super Admin assigns it in **Manage Staff** | Staff access, plus Barangay Meetings and Certification Requests |
+| Other positions (Treasurer, SK Chairperson, Kagawad, Tanod, Health Worker) | The Super Admin assigns them | Staff access; no extra tools yet |
 
-How a position is granted:
+How it works:
 
-1. After verifying their email, a staff member **requests** a position. This creates a `pending` row in `position_requests` and sends them to the **Pending Approval** page. It grants nothing.
-2. An administrator (for example the Punong Barangay) opens **Position Requests** in the admin menu, where a badge shows how many are waiting, and **approves or rejects** each one. A rejection can include a reason that the person sees.
-3. Approval is applied **by the database**: a trigger sets the person's `position` only when an admin's session marks the request as approved. Row Level Security and a profile trigger make sure nobody can approve their own request or write `position` or `role` directly, even by calling the API themselves.
-4. An administrator can **revoke** a position at any time (Position Requests history, or Manage Staff). Every request, decision, and revocation stays on record and appears in the **Activity Log**.
+1. **Positions are assigned by the Super Admin only.** The database refuses any change to `position` or `role` that does not come from an administrator, even if someone calls the API directly.
+2. The **Barangay Secretary creates** meetings and certification requests. They start as *pending approval*.
+3. The **Super Admin approves or rejects** them, with a reason when rejecting. This is enforced by database triggers: the Secretary cannot approve their own work or edit an approved certification request, and the reviewer name is stamped by the database.
+4. For certification requests the Secretary then **releases** an approved one. Released requests are final.
+5. Every assignment, approval, and rejection appears in the **Activity Log**.
 
 ### Creating administrators
 
@@ -173,7 +178,7 @@ After that, administrators can promote other accounts in **Manage Staff → Edit
 1. A person registers with name, email, and password (minimum 8 characters, entered twice). Registration always creates a standard staff account.
 2. The server creates the account and emails a **6-digit code** that expires in **10 minutes**.
 3. The person enters the code on the verification screen. After **5 wrong attempts** the code is discarded and a new one must be requested. **Resend** is available after a 60-second cooldown.
-4. On success the account is confirmed and the person is signed in automatically. Staff are then asked to **request their barangay position** (they can skip and request later). A request waits on the **Pending Approval** page until an administrator approves it. Admins go straight to the admin dashboard.
+4. On success the account is confirmed and the person is signed in automatically. They land on their dashboard as **unassigned** staff until the Super Admin assigns a barangay position.
 Only a keyed hash of the code is stored, and the code is never sent to the browser. If someone closes the page before verifying, signing in shows an **Enter verification code** link (`/verify-code`).
  
 Staff accounts created by an admin under **Manage Staff → Add** use a verification **link** (`/verify-email`) instead of a code.
@@ -189,10 +194,7 @@ app/
     admin/                 Admin dashboard: attendance, staff, meetings, profile
       meetings/            Scheduling, attendees, action items, minutes, Word export
       certifications/      Certification requests (admin and Barangay Secretary)
-      position-requests/   Review requests for barangay positions (admin only)
       activity/            Audit log (admin only)
-  onboarding/position/     Request a barangay position after verification
-  pending-approval/        Status page while a position request waits for an admin
   kiosk/                   ID-number clock in/out
   diagnostics/             Environment and database checks
   api/                     Diagnostics, offline sync, and email verification routes

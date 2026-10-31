@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getMeetings } from './action';
+import { getMeetings, getMeetingViewer } from './action';
 import { createClient } from '@/lib/supabase/client';
 import MeetingSchedulerForm from './MeetingSchedulerForm';
 import UpcomingMeetingsTable from './UpcomingMeetingsTable';
@@ -9,6 +9,7 @@ import MeetingMinutesForm from './MeetingMinutesForm';
 import ExportMinutesButton from './ExportMinutesButton';
 import MeetingAttendeesForm from './MeetingAttendeesForm';
 import MeetingActionItemsForm from './MeetingActionItemsForm';
+import { ApprovalBanner } from './MeetingApproval';
 import { useMeetingUpdates, useMeetingAttendeesUpdates } from '@/lib/realtime/hooks';
 import { Calendar, Clock, MapPin, X, RefreshCw } from 'lucide-react';
 
@@ -22,6 +23,8 @@ interface Meeting {
   status: 'Scheduled' | 'Completed' | 'Cancelled';
   created_at: string;
   completed_at?: string | null;
+  approval_status?: 'pending' | 'approved' | 'rejected' | null;
+  review_note?: string | null;
 }
 
 interface StaffMember {
@@ -38,6 +41,8 @@ export default function MeetingsDashboard() {
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasUpdates, setHasUpdates] = useState(false);
+  // Only the Super Admin sees the approve / reject controls
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const loadData = async () => {
     console.log('loadData called - refreshing meetings...');
@@ -96,6 +101,17 @@ export default function MeetingsDashboard() {
   );
 
   // Auto-refresh when updates arrive
+  // Who is looking? (state is set only after the request finishes)
+  useEffect(() => {
+    let cancelled = false;
+    getMeetingViewer().then((result) => {
+      if (!cancelled && result.success) setIsAdmin(result.data.role === 'admin');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (hasUpdates) {
       const timer = setTimeout(() => {
@@ -220,6 +236,7 @@ export default function MeetingsDashboard() {
           ) : (
             <UpcomingMeetingsTable
               meetings={meetings}
+              isAdmin={isAdmin}
               onMeetingClick={handleMeetingClick}
               onRefresh={loadData}
             />
@@ -247,6 +264,16 @@ export default function MeetingsDashboard() {
 
             {/* Content */}
             <div className="p-6 space-y-6">
+              {/* Approval status (the Punong Barangay approves what the Secretary creates) */}
+              <ApprovalBanner
+                meeting={selectedMeeting}
+                isAdmin={isAdmin}
+                onDone={() => {
+                  setSelectedMeeting(null);
+                  loadData();
+                }}
+              />
+
               {/* Meeting Info Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 bg-gray-50 rounded-xl border border-gray-200">

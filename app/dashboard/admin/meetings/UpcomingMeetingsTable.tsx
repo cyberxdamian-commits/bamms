@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { updateMeeting, deleteMeeting } from './action';
 import { Trash2, Eye, AlertCircle } from 'lucide-react';
+import { ApprovalBadge, ReviewButtons } from './MeetingApproval';
 
 interface Meeting {
   id: string;
@@ -13,6 +14,8 @@ interface Meeting {
   agenda: string;
   status: 'Scheduled' | 'Completed' | 'Cancelled';
   created_at: string;
+  approval_status?: 'pending' | 'approved' | 'rejected' | null;
+  review_note?: string | null;
 }
 
 const statusColors: Record<string, { bg: string; text: string; badge: string }> = {
@@ -23,10 +26,12 @@ const statusColors: Record<string, { bg: string; text: string; badge: string }> 
 
 export default function UpcomingMeetingsTable({
   meetings,
+  isAdmin,
   onMeetingClick,
   onRefresh,
 }: {
   meetings: Meeting[];
+  isAdmin: boolean;
   onMeetingClick: (meeting: Meeting) => void;
   onRefresh: () => void;
 }) {
@@ -129,6 +134,7 @@ export default function UpcomingMeetingsTable({
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-widest">Date & Time</th>
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-widest">Venue</th>
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-widest">Status</th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-widest">Approval</th>
               <th className="px-6 py-4 text-center text-xs font-bold text-gray-600 uppercase tracking-widest">Actions</th>
             </tr>
           </thead>
@@ -159,6 +165,24 @@ export default function UpcomingMeetingsTable({
                     </select>
                   </td>
                   <td className="px-6 py-4">
+                    <ApprovalBadge status={meeting.approval_status} />
+                    {meeting.approval_status === 'rejected' && meeting.review_note && (
+                      <p className="text-[11px] text-red-600 mt-1 max-w-[180px]" title={meeting.review_note}>
+                        {meeting.review_note}
+                      </p>
+                    )}
+                    {isAdmin && meeting.approval_status === 'pending' && (
+                      <div className="mt-2">
+                        <ReviewButtons
+                          meetingId={meeting.id}
+                          title={meeting.title}
+                          onDone={onRefresh}
+                          onError={setError}
+                        />
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-6 py-4">
                     <div className="flex items-center justify-center gap-2">
                       <button
                         onClick={() => onMeetingClick(meeting)}
@@ -167,14 +191,16 @@ export default function UpcomingMeetingsTable({
                       >
                         <Eye size={16} />
                       </button>
-                      <button
-                        onClick={() => handleDelete(meeting.id)}
-                        disabled={deleting === meeting.id}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                        title="Delete meeting"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      {(isAdmin || meeting.approval_status === 'pending' || meeting.approval_status === 'rejected') && (
+                        <button
+                          onClick={() => handleDelete(meeting.id)}
+                          disabled={deleting === meeting.id}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                          title="Delete meeting"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

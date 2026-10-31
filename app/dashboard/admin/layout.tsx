@@ -8,7 +8,6 @@ import {
   User,
   FileCheck,
   History,
-  UserCheck,
   ArrowLeft,
   BadgeCheck,
   type LucideIcon,
@@ -36,7 +35,6 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard/admin/attendance', label: 'Attendance Report', section: 'admin', Icon: ClipboardList, iconColor: 'text-blue-400' },
   { href: '/dashboard/admin/staff', label: 'Manage Staff', section: 'admin', Icon: Users, iconColor: 'text-emerald-400' },
-  { href: '/dashboard/admin/position-requests', label: 'Position Requests', section: 'admin', Icon: UserCheck, iconColor: 'text-teal-400' },
   { href: '/dashboard/admin/meetings', label: 'Barangay Meetings', section: 'meetings', Icon: Calendar, iconColor: 'text-purple-400' },
   { href: '/dashboard/admin/certifications', label: 'Certification Requests', section: 'certifications', Icon: FileCheck, iconColor: 'text-amber-400' },
   { href: '/dashboard/admin/activity', label: 'Activity Log', section: 'admin', Icon: History, iconColor: 'text-rose-400' },
@@ -56,15 +54,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // A signed-in person with nothing to open here belongs on the staff dashboard
   if (visibleItems.length === 0) redirect('/dashboard');
 
-  // Number of position requests waiting for an administrator (shown as a badge)
-  let pendingRequests = 0;
+  // What is waiting for the Super Admin's approval (shown as badges): meetings and certification
+  // requests created by the Barangay Secretary. Errors (e.g. database not updated yet) show as 0.
+  const badges: Record<string, number> = {};
   if (isAdmin) {
     const supabase = await createClient();
-    const { count } = await supabase
-      .from('position_requests')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending');
-    pendingRequests = count ?? 0;
+    const [meetingsWaiting, certificationsWaiting] = await Promise.all([
+      supabase
+        .from('meetings')
+        .select('id', { count: 'exact', head: true })
+        .eq('approval_status', 'pending'),
+      supabase
+        .from('certification_requests')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['pending', 'processing']),
+    ]);
+    badges['/dashboard/admin/meetings'] = meetingsWaiting.count ?? 0;
+    badges['/dashboard/admin/certifications'] = certificationsWaiting.count ?? 0;
   }
 
   // Admins sign out to the admin portal; position holders to the regular sign-in
@@ -94,9 +100,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               >
                 <Icon size={18} className={`${iconColor} group-hover:scale-110 transition-transform`} />
                 <span className="text-sm font-medium">{label}</span>
-                {href === '/dashboard/admin/position-requests' && pendingRequests > 0 && (
-                  <span className="ml-auto bg-rose-500 text-white text-[10px] font-black rounded-full px-2 py-0.5 min-w-[20px] text-center">
-                    {pendingRequests}
+                {(badges[href] ?? 0) > 0 && (
+                  <span
+                    title="Waiting for your approval"
+                    className="ml-auto bg-rose-500 text-white text-[10px] font-black rounded-full px-2 py-0.5 min-w-[20px] text-center"
+                  >
+                    {badges[href]}
                   </span>
                 )}
               </Link>
@@ -109,7 +118,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           {isAdmin ? (
             /* Admin Profile Section - Distinct */
             <div className="space-y-3">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2 mb-3">Admin</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2 mb-3">Super Admin</p>
               <Link
                 href="/dashboard/admin/profile"
                 className="flex items-center gap-3 p-4 bg-gradient-to-r from-indigo-600/20 to-blue-600/20 hover:from-indigo-600/30 hover:to-blue-600/30 rounded-xl transition-all group border border-indigo-500/30 hover:border-indigo-500/50"

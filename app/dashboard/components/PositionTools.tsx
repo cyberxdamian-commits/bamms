@@ -30,7 +30,10 @@ export default function PositionTools({ position }: { position: string | null | 
         <BadgeCheck size={20} />
         <h2>{info.label}</h2>
       </div>
-      <p className="text-xs text-gray-500 mb-4 border-b pb-3">{info.summary}</p>
+      <p className="text-xs text-gray-500 mb-2">{info.summary}</p>
+      <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4">
+        Meetings and certification requests you create are reviewed by the Punong Barangay before they become official.
+      </p>
       <div className="space-y-2">
         {info.sections.map((section) => {
           const tool = TOOLS[section]

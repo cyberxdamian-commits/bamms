@@ -20,6 +20,8 @@ const ACTIONS: Record<string, { label: string; badge: string }> = {
   'staff.deleted': { label: 'Account deleted', badge: 'bg-red-100 text-red-800' },
   'meeting.created': { label: 'Meeting scheduled', badge: 'bg-purple-100 text-purple-800' },
   'meeting.updated': { label: 'Meeting updated', badge: 'bg-purple-100 text-purple-800' },
+  'meeting.approved': { label: 'Meeting approved', badge: 'bg-green-100 text-green-800' },
+  'meeting.rejected': { label: 'Meeting rejected', badge: 'bg-red-100 text-red-800' },
   'meeting.status_changed': { label: 'Meeting status', badge: 'bg-purple-100 text-purple-800' },
   'meeting.deleted': { label: 'Meeting deleted', badge: 'bg-red-100 text-red-800' },
   'minutes.saved': { label: 'Minutes saved', badge: 'bg-blue-100 text-blue-800' },

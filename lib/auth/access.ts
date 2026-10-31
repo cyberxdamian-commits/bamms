@@ -9,7 +9,6 @@ export interface CurrentProfile {
   last_name: string | null;
   role: string | null;
   position: string | null;
-  position_prompt_pending: boolean;
 }
 
 export function fullName(p: Pick<CurrentProfile, 'first_name' | 'last_name'>): string {
@@ -30,15 +29,12 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
 
   const full = await supabase
     .from('profiles')
-    .select('id, email, first_name, last_name, role, position, position_prompt_pending')
+    .select('id, email, first_name, last_name, role, position')
     .eq('id', user.id)
     .maybeSingle();
 
   if (!full.error && full.data) {
-    return {
-      ...full.data,
-      position_prompt_pending: !!full.data.position_prompt_pending,
-    };
+    return full.data;
   }
 
   if (full.error?.code === '42703') {
@@ -48,7 +44,7 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
       .eq('id', user.id)
       .maybeSingle();
     if (basic.data) {
-      return { ...basic.data, position: null, position_prompt_pending: false };
+      return { ...basic.data, position: null };
     }
   }
   return null;

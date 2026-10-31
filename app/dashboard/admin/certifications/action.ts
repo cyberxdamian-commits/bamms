@@ -11,6 +11,8 @@ import {
   formatRequestNo,
   isCertificateType,
   isCertStatus,
+  nextCertificationActions,
+  normalizeCertStatus,
 } from '@/lib/certifications';
 import type { CertificationInput, CertificationRecord } from './types';
 
@@ -77,7 +79,7 @@ export async function getCertificationRequests() {
 
     // Names of whoever created / handled each request
     const ids = Array.from(
-      new Set(rows.flatMap((r) => [r.created_by, r.processed_by]).filter(Boolean) as string[])
+      new Set(rows.flatMap((r) => [r.created_by, r.processed_by, r.reviewed_by]).filter(Boolean) as string[])
     );
     const people = new Map<string, { name: string; position: string }>();
     if (ids.length > 0) {
@@ -102,7 +104,10 @@ export async function getCertificationRequests() {
       certificate_type: r.certificate_type,
       purpose: r.purpose,
       remarks: r.remarks || '',
-      status: r.status,
+      status: normalizeCertStatus(r.status),
+      review_note: r.review_note || '',
+      reviewed_at: r.reviewed_at || null,
+      reviewed_by_name: (r.reviewed_by && people.get(r.reviewed_by)?.name) || '',
       requested_on: String(r.requested_on || '').slice(0, 10),
       created_at: r.created_at,
       processed_at: r.processed_at,
@@ -153,10 +158,8 @@ export async function createCertificationRequest(input: CertificationInput) {
   }
 }
 
-export async function updateCertificationRequest(
-  id: string,
-  patch: Partial<CertificationInput> & { status?: string }
-) {
+/** Edits the resident's details only. Status changes go through changeCertificationStatus. */
+export async function updateCertificationRequest(id: string, patch: Partial<CertificationInput>) {
   try {
     const actor = await assertAccess('certifications');
     const checked = validate(patch, false);
@@ -172,21 +175,70 @@ export async function updateCertificationRequest(
     if (beforeError) throw beforeError;
     if (!before) return { success: false as const, error: 'That request no longer exists.' };
 
-    const now = new Date().toISOString();
-    const update: Record<string, unknown> = { ...checked.value, updated_at: now };
+    const { data: updated, error } = await supabase
+      .from('certification_requests')
+      .update({ ...checked.value, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id');
 
-    let statusChanged = false;
-    if (patch.status !== undefined) {
-      if (!isCertStatus(patch.status)) {
-        return { success: false as const, error: 'That status is not valid.' };
-      }
-      if (patch.status !== before.status) {
-        statusChanged = true;
-        update.status = patch.status;
-        update.processed_by = actor.id;
-        update.processed_at = now;
-        update.released_at = patch.status === 'released' ? now : null;
-      }
+    if (error) throw error;
+    if (!updated || updated.length === 0) {
+      throw new Error('Nothing was updated. Database rules may be blocking this change.');
+    }
+
+    await logActivity({
+      actor,
+      action: 'certification.updated',
+      entityType: 'certification_request',
+      entityId: id,
+      summary: `Edited the details of ${formatRequestNo(Number(before.request_no))} (${before.resident_name})`,
+    });
+
+    revalidatePath(PATH);
+    return { success: true as const };
+  } catch (error) {
+    console.error('updateCertificationRequest error:', error);
+    return { success: false as const, error: toErrorMessage(error, 'Failed to update the request') };
+  }
+}
+
+/**
+ * Moves a request along the approval workflow:
+ *   Super Admin: approve / reject (with a reason) / release / reopen
+ *   Barangay Secretary: release an approved request, or resubmit a rejected one
+ * The same rules are enforced again by a database trigger.
+ */
+export async function changeCertificationStatus(id: string, status: string, note?: string) {
+  try {
+    const actor = await assertAccess('certifications');
+    if (!isCertStatus(status)) return { success: false as const, error: 'That status is not valid.' };
+
+    const supabase = await createClient();
+    const { data: before, error: beforeError } = await supabase
+      .from('certification_requests')
+      .select('request_no, resident_name, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (beforeError) throw beforeError;
+    if (!before) return { success: false as const, error: 'That request no longer exists.' };
+
+    const viewer = actor.role === 'admin' ? 'admin' : 'secretary';
+    const allowed = nextCertificationActions(viewer, before.status).some((a) => a.to === status);
+    if (!allowed) {
+      return {
+        success: false as const,
+        error:
+          viewer === 'secretary'
+            ? 'Only the Punong Barangay (administrator) can approve or reject requests.'
+            : 'That status change is not allowed from the current status.',
+      };
+    }
+
+    const update: Record<string, unknown> = { status };
+    // The reason is the administrator's decision note; the database ignores it from anyone else
+    if (actor.role === 'admin' && (status === 'approved' || status === 'rejected')) {
+      update.review_note = clean(note, 500) || null;
     }
 
     const { data: updated, error } = await supabase
@@ -197,28 +249,28 @@ export async function updateCertificationRequest(
 
     if (error) throw error;
     if (!updated || updated.length === 0) {
-      throw new Error('Nothing was updated. Row Level Security may be blocking this change.');
+      throw new Error('Nothing was updated. Database rules may be blocking this change.');
     }
 
     const ref = formatRequestNo(Number(before.request_no));
     await logActivity({
       actor,
-      action: statusChanged ? 'certification.status_changed' : 'certification.updated',
+      action: 'certification.status_changed',
       entityType: 'certification_request',
       entityId: id,
-      summary: statusChanged
-        ? `Changed ${ref} (${before.resident_name}) from ${certStatusMeta(before.status).label} to ${
-            certStatusMeta(patch.status as string).label
-          }`
-        : `Edited the details of ${ref} (${before.resident_name})`,
-      details: statusChanged ? { from: before.status, to: patch.status } : {},
+      summary: `Changed ${ref} (${before.resident_name}) from ${certStatusMeta(
+        normalizeCertStatus(before.status)
+      ).label} to ${certStatusMeta(status).label}${
+        update.review_note ? ` — ${update.review_note}` : ''
+      }`,
+      details: { from: before.status, to: status, note: update.review_note ?? null },
     });
 
     revalidatePath(PATH);
     return { success: true as const };
   } catch (error) {
-    console.error('updateCertificationRequest error:', error);
-    return { success: false as const, error: toErrorMessage(error, 'Failed to update the request') };
+    console.error('changeCertificationStatus error:', error);
+    return { success: false as const, error: toErrorMessage(error, 'Failed to change the status') };
   }
 }
 

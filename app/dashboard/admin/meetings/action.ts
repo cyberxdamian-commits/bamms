@@ -77,7 +77,9 @@ export async function createMeeting(data: CreateMeetingData) {
       action: 'meeting.created',
       entityType: 'meeting',
       entityId: meeting?.[0]?.id ?? null,
-      summary: `Scheduled the meeting "${data.title}" for ${data.date}`,
+      summary: `Scheduled the meeting "${data.title}" for ${data.date}${
+        actor.role === 'admin' ? '' : ' (waiting for the Punong Barangay to approve)'
+      }`,
       details: { date: data.date, time: data.time, venue: data.venue },
     });
 
@@ -169,7 +171,7 @@ export async function deleteMeeting(id: string) {
     // Verify the meeting exists first
     const { data: meeting, error: fetchError } = await supabase
       .from('meetings')
-      .select('id, title')
+      .select('id, title, approval_status')
       .eq('id', id)
       .single();
 
@@ -177,6 +179,12 @@ export async function deleteMeeting(id: string) {
     
     if (fetchError || !meeting) {
       throw new Error('Meeting not found');
+    }
+
+    // Checked BEFORE anything is deleted (the attendees go first below). The database enforces
+    // the same rule: only the Super Admin can delete a meeting that has been approved.
+    if (actor.role !== 'admin' && meeting.approval_status === 'approved') {
+      throw new Error('Only the Punong Barangay (administrator) can delete an approved meeting.');
     }
     
     // Delete associated meeting attendees first (due to FK constraint)
@@ -195,20 +203,19 @@ export async function deleteMeeting(id: string) {
     
     // Now delete the meeting itself
     console.log('Deleting meeting:', id);
-    const { error: deleteMeetingError, count: meetingCount } = await supabase
+    const { data: deletedRows, error: deleteMeetingError } = await supabase
       .from('meetings')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
 
-    console.log('Delete meeting - error:', deleteMeetingError, 'count:', meetingCount);
-    
     if (deleteMeetingError) {
       console.error('Delete meeting error:', deleteMeetingError);
       throw deleteMeetingError;
     }
 
-    if (meetingCount === 0) {
-      throw new Error('No rows deleted - RLS policy may be preventing deletion');
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new Error('The meeting was not deleted. Database rules do not allow this.');
     }
     
     console.log('Meeting deleted successfully');
@@ -667,5 +674,73 @@ export async function saveMeetingActionItems(meetingId: string, items: ActionIte
   } catch (error) {
     console.error('saveMeetingActionItems error:', error);
     return { success: false, error: toErrorMessage(error, 'Failed to save action items') };
+  }
+}
+
+/** Who is looking at the meetings page (the page shows review controls only to the Super Admin). */
+export async function getMeetingViewer() {
+  try {
+    const actor = await assertAccess('meetings');
+    return { success: true as const, data: { role: actor.role } };
+  } catch (error) {
+    return { success: false as const, error: toErrorMessage(error, 'Not signed in') };
+  }
+}
+
+/**
+ * Super Admin (Punong Barangay): approve or reject a meeting the Barangay Secretary created.
+ * The update runs with the administrator's own session; a database trigger stamps who decided
+ * and refuses the change from anyone else.
+ */
+export async function reviewMeeting(
+  meetingId: string,
+  decision: 'approved' | 'rejected',
+  reviewNote: string
+) {
+  const supabase = await createClient();
+
+  try {
+    const actor = await assertAccess('admin');
+    if (decision !== 'approved' && decision !== 'rejected') {
+      return { success: false, error: 'Please choose approve or reject.' };
+    }
+
+    const { data: before, error: findError } = await supabase
+      .from('meetings')
+      .select('title, approval_status')
+      .eq('id', meetingId)
+      .maybeSingle();
+
+    if (findError) throw findError;
+    if (!before) return { success: false, error: 'That meeting was not found.' };
+
+    const note = cleanText(reviewNote, 500);
+    const { data: updated, error } = await supabase
+      .from('meetings')
+      .update({ approval_status: decision, review_note: note || null })
+      .eq('id', meetingId)
+      .select('id');
+
+    if (error) throw error;
+    if (!updated || updated.length === 0) {
+      throw new Error('The meeting could not be updated. Database rules may be blocking it.');
+    }
+
+    await logActivity({
+      actor,
+      action: decision === 'approved' ? 'meeting.approved' : 'meeting.rejected',
+      entityType: 'meeting',
+      entityId: meetingId,
+      summary: `${decision === 'approved' ? 'Approved' : 'Rejected'} the meeting "${before.title}"${
+        note ? ` — ${note}` : ''
+      }`,
+      details: { from: before.approval_status, to: decision, note: note || null },
+    });
+
+    revalidatePath('/dashboard/admin/meetings');
+    return { success: true };
+  } catch (error) {
+    console.error('reviewMeeting error:', error);
+    return { success: false, error: toErrorMessage(error, 'Failed to review the meeting') };
   }
 }

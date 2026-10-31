@@ -7,12 +7,14 @@ import {
   certStatusMeta,
   certTypeLabel,
   formatRequestNo,
+  nextCertificationActions,
+  type CertificationAction,
 } from '@/lib/certifications';
 import { positionLabel } from '@/lib/positions';
 import {
+  changeCertificationStatus,
   deleteCertificationRequest,
   getCertificationRequests,
-  updateCertificationRequest,
 } from './action';
 import CertificationForm from './CertificationForm';
 import type { CertificationRecord } from './types';
@@ -89,10 +91,21 @@ export default function CertificationRequestsPage() {
     });
   }, [requests, filter, query]);
 
-  const changeStatus = async (record: CertificationRecord, status: string) => {
+  const runAction = async (record: CertificationRecord, action: CertificationAction) => {
+    let note: string | undefined;
+    if (action.askNote) {
+      const answer = prompt(
+        `Reject ${formatRequestNo(record.request_no)} for ${record.resident_name}?\n\nReason (shown to the Barangay Secretary):`,
+        ''
+      );
+      if (answer === null) return; // cancelled
+      note = answer;
+    } else if (action.to === 'approved') {
+      if (!confirm(`Approve ${formatRequestNo(record.request_no)} for ${record.resident_name}?`)) return;
+    }
     setBusyId(record.id);
     setError('');
-    const result = await updateCertificationRequest(record.id, { status });
+    const result = await changeCertificationStatus(record.id, action.to, note);
     if (!result.success) setError(result.error || 'Could not change the status.');
     await load();
     setBusyId(null);
@@ -110,6 +123,7 @@ export default function CertificationRequestsPage() {
   };
 
   const isAdmin = viewerRole === 'admin';
+  const viewer = isAdmin ? 'admin' : 'secretary';
 
   return (
     <div className="space-y-6">
@@ -122,7 +136,9 @@ export default function CertificationRequestsPage() {
           <div>
             <h1 className="text-2xl font-black text-gray-800 tracking-tight">Certification Requests</h1>
             <p className="text-sm text-gray-500 font-medium">
-              Record and process residents’ requests for barangay certificates
+              {isAdmin
+                ? 'Review the Barangay Secretary’s requests: approve or reject, then the Secretary releases them'
+                : 'File residents’ requests. The Punong Barangay approves them before you can release the certificate'}
             </p>
           </div>
         </div>
@@ -219,19 +235,19 @@ export default function CertificationRequestsPage() {
                     <td className="px-4 py-3 text-sm text-gray-700">{certTypeLabel(r.certificate_type)}</td>
                     <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">{formatDay(r.requested_on)}</td>
                     <td className="px-4 py-3">
-                      <select
-                        value={r.status}
-                        disabled={busyId === r.id}
-                        onChange={(e) => changeStatus(r, e.target.value)}
-                        aria-label={`Status of ${formatRequestNo(r.request_no)}`}
-                        className={`text-[11px] font-black uppercase tracking-wider px-2 py-1.5 rounded-lg border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-50 ${certStatusMeta(r.status).badge}`}
+                      <span
+                        className={`inline-block text-[11px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded-lg ${certStatusMeta(r.status).badge}`}
                       >
-                        {CERT_STATUSES.map((s) => (
-                          <option key={s.key} value={s.key} className="bg-white text-gray-900">
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
+                        {certStatusMeta(r.status).label}
+                      </span>
+                      {r.status === 'rejected' && r.review_note && (
+                        <p className="text-[11px] text-red-600 mt-1 max-w-[180px]" title={r.review_note}>
+                          {r.review_note}
+                        </p>
+                      )}
+                      {r.status === 'pending' && !isAdmin && (
+                        <p className="text-[10px] text-amber-700 mt-1">Waiting for the Punong Barangay</p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-sm text-gray-800">{r.created_by_name}</p>
@@ -243,6 +259,24 @@ export default function CertificationRequestsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        {nextCertificationActions(viewer, r.status).map((a) => (
+                          <button
+                            key={a.to + a.label}
+                            onClick={() => runAction(r, a)}
+                            disabled={busyId === r.id}
+                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider disabled:opacity-50 ${
+                              a.tone === 'green'
+                                ? 'bg-green-600 text-white hover:bg-green-700'
+                                : a.tone === 'red'
+                                  ? 'border border-red-300 text-red-600 hover:bg-red-50'
+                                  : a.tone === 'blue'
+                                    ? 'bg-blue-600 text-white hover:bg-blue-700'
+                                    : 'border border-gray-300 text-gray-700 hover:bg-gray-50'
+                            }`}
+                          >
+                            {a.label}
+                          </button>
+                        ))}
                         <button
                           onClick={() => {
                             setEditing(r);
@@ -279,6 +313,7 @@ export default function CertificationRequestsPage() {
         <CertificationForm
           key={editing?.id ?? 'new'}
           record={editing}
+          viewer={viewer}
           onClose={() => setFormOpen(false)}
           onSaved={async () => {
             setFormOpen(false);

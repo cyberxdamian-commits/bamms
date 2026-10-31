@@ -30,11 +30,6 @@ export default async function DashboardPage() {
     redirect('/dashboard/admin');
   }
 
-  // New staff choose their barangay position first
-  if (profile?.position_prompt_pending) {
-    redirect('/onboarding/position');
-  }
-
   const { data: attendance } = await supabase
     .from('attendance')
     .select('*')
@@ -110,7 +105,7 @@ export default async function DashboardPage() {
                 )}
               </div>
             </div>
-            <PositionPanel profileId={profile?.id} position={profile?.position} />
+            <PositionPanel position={profile?.position} />
           </div>
 
           {/* Main Attendance Section */}

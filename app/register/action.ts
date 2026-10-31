@@ -123,14 +123,6 @@ export async function signUp(formData: FormData) {
 
       // New staff accounts are asked to pick their barangay position after verifying.
       // (Best effort: if the position columns are not in the database yet, signing up still works.)
-      const { error: pendingError } = await supabase
-        .from('profiles')
-        .update({ position_prompt_pending: true })
-        .eq('id', authData.user.id);
-      if (pendingError) {
-        console.warn('Could not flag position onboarding:', pendingError.message);
-      }
-
       // Email the code
       const emailResult = await sendVerificationCodeEmail(
         email.trim(),

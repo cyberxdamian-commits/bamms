@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
-import { CERTIFICATE_TYPES, CERT_STATUSES, formatRequestNo } from '@/lib/certifications';
+import { CERTIFICATE_TYPES, canEditCertification, formatRequestNo, type ViewerKind } from '@/lib/certifications';
 import { positionLabel } from '@/lib/positions';
 import { APP_TIME_ZONE, formatTime, parseTimestamp } from '@/lib/utils/datetime';
 import { createCertificationRequest, updateCertificationRequest } from './action';
@@ -26,15 +26,17 @@ function stamp(value: string | null): string {
 
 export default function CertificationForm({
   record,
+  viewer,
   onClose,
   onSaved,
 }: {
   /** Pass a record to edit it; leave undefined to create a new request. */
   record?: CertificationRecord;
+  viewer: ViewerKind;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const editing = !!record;
+  const readOnly = record ? !canEditCertification(viewer, record.status) : false;
   const [form, setForm] = useState<CertificationInput>({
     resident_name: record?.resident_name ?? '',
     resident_address: record?.resident_address ?? '',
@@ -43,7 +45,6 @@ export default function CertificationForm({
     purpose: record?.purpose ?? '',
     remarks: record?.remarks ?? '',
   });
-  const [status, setStatus] = useState(record?.status ?? 'pending');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -56,7 +57,7 @@ export default function CertificationForm({
     setError('');
     try {
       const result = record
-        ? await updateCertificationRequest(record.id, { ...form, status })
+        ? await updateCertificationRequest(record.id, form)
         : await createCertificationRequest(form);
 
       if (result.success) {
@@ -81,7 +82,11 @@ export default function CertificationForm({
               {record ? `Request ${formatRequestNo(record.request_no)}` : 'New Certification Request'}
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              {record ? 'Review or update this request.' : 'Record a resident’s request for a certificate.'}
+              {record
+                ? readOnly
+                  ? 'This request can no longer be edited.'
+                  : 'Review or update this request.'
+                : 'Record a resident’s request. The Punong Barangay reviews it before it can be released.'}
             </p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-lg transition-colors" aria-label="Close">
@@ -105,6 +110,7 @@ export default function CertificationForm({
                 maxLength={120}
                 placeholder="Full name of the resident"
                 className={FIELD}
+                disabled={readOnly}
                 required
               />
             </div>
@@ -118,6 +124,7 @@ export default function CertificationForm({
                   maxLength={250}
                   placeholder="Purok / street"
                   className={FIELD}
+                  disabled={readOnly}
                 />
               </div>
               <div>
@@ -128,6 +135,7 @@ export default function CertificationForm({
                   maxLength={30}
                   placeholder="09XX XXX XXXX"
                   className={FIELD}
+                  disabled={readOnly}
                 />
               </div>
             </div>
@@ -139,6 +147,7 @@ export default function CertificationForm({
                   value={form.certificate_type}
                   onChange={(e) => set('certificate_type', e.target.value)}
                   className={FIELD}
+                  disabled={readOnly}
                   required
                 >
                   <option value="">Select a certificate…</option>
@@ -149,18 +158,6 @@ export default function CertificationForm({
                   ))}
                 </select>
               </div>
-              {editing && (
-                <div>
-                  <label className={LABEL}>Status</label>
-                  <select value={status} onChange={(e) => setStatus(e.target.value)} className={FIELD}>
-                    {CERT_STATUSES.map((s) => (
-                      <option key={s.key} value={s.key}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
 
             <div>
@@ -172,6 +169,7 @@ export default function CertificationForm({
                 maxLength={500}
                 placeholder="What the certificate is for (e.g. employment, scholarship)"
                 className={FIELD}
+                disabled={readOnly}
                 required
               />
             </div>
@@ -185,6 +183,7 @@ export default function CertificationForm({
                 maxLength={1000}
                 placeholder="Optional notes (requirements received, reason for rejection, …)"
                 className={FIELD}
+                disabled={readOnly}
               />
             </div>
 
@@ -199,6 +198,18 @@ export default function CertificationForm({
                   <p>
                     <span className="font-bold text-gray-700">Last handled by:</span>{' '}
                     {record.processed_by_name} · {stamp(record.processed_at)}
+                  </p>
+                )}
+                {record.reviewed_by_name && (
+                  <p>
+                    <span className="font-bold text-gray-700">Decision by:</span> {record.reviewed_by_name} ·{' '}
+                    {stamp(record.reviewed_at)}
+                    {record.review_note && (
+                      <>
+                        {' '}
+                        — <span className="italic">{record.review_note}</span>
+                      </>
+                    )}
                   </p>
                 )}
                 {record.released_at && (
@@ -219,13 +230,15 @@ export default function CertificationForm({
             >
               Cancel
             </button>
+            {!readOnly && (
             <button
               type="submit"
               disabled={saving}
               className="flex-1 px-4 py-2.5 bg-amber-600 text-white rounded-xl font-bold hover:bg-amber-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : record ? 'Save Changes' : 'Create Request'}
+              {saving ? <Loader2 size={16} className="animate-spin" /> : record ? 'Save Changes' : 'Submit for Approval'}
             </button>
+            )}
           </div>
         </form>
       </div>

@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { canAccessPath } from '@/lib/positions'
 
 export async function updateSession(request: NextRequest) {
   // Public routes that don't need authentication
@@ -66,16 +67,27 @@ export async function updateSession(request: NextRequest) {
       } else {
         // User exists - validate role matches route if on dashboard
         if (pathname.startsWith('/dashboard')) {
-          const { data: profile } = await supabase
+          // role + position decide which admin-area pages a person may open.
+          // (If the position column does not exist yet, fall back to the role alone.)
+          const profileResult = await supabase
             .from('profiles')
-            .select('role')
+            .select('role, position')
             .eq('id', user.id)
-            .single()
+            .maybeSingle()
+          let profile = profileResult.data
+          if (profileResult.error?.code === '42703') {
+            const fallback = await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle()
+            profile = fallback.data ? { ...fallback.data, position: null } : null
+          }
 
-          // Check if accessing admin route without admin role
+          // Admin-area pages: admins open everything; a position holder only the sections
+          // their position grants (e.g. the Barangay Secretary: Meetings and Certifications).
           if (pathname.startsWith('/dashboard/admin')) {
-            if (profile?.role !== 'admin') {
-              // Not admin - redirect to staff dashboard
+            if (!canAccessPath(profile?.role, profile?.position, pathname)) {
               const url = request.nextUrl.clone()
               url.pathname = '/dashboard'
               return NextResponse.redirect(url)
