@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { formatLongDate, formatMonthYear, formatTime, nowPartsInAppTz, parseTimestamp, todayInAppTz } from '@/lib/utils/datetime';
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { User, Mail, Badge, CheckCircle } from 'lucide-react';
 import CalendarGrid from '@/app/dashboard/CalendarGrid';
 import WFHButton from '@/app/dashboard/WFHButton';
@@ -16,6 +17,40 @@ function DateDisplay() {
 }
 
 export const revalidate = 0;
+
+async function updateAdminName(formData: FormData) {
+  'use server';
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/login?role=admin');
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profile?.role !== 'admin') redirect('/dashboard');
+
+  const firstName = String(formData.get('first_name') ?? '').trim();
+  const lastName = String(formData.get('last_name') ?? '').trim();
+  if (!firstName || !lastName) {
+    throw new Error('Enter both a first and last name.');
+  }
+
+  const { error } = await supabase.rpc('update_admin_profile_name', {
+    p_first_name: firstName,
+    p_last_name: lastName,
+  });
+
+  if (error) {
+    console.error('Admin name update failed:', error.message);
+    throw new Error('Unable to update the admin name. Please try again.');
+  }
+
+  revalidatePath('/dashboard/admin/profile');
+}
 
 export default async function AdminProfilePage() {
   const supabase = await createClient();
@@ -98,6 +133,19 @@ export default async function AdminProfilePage() {
               <div>
                 <h2 className="text-2xl font-bold text-gray-800 mb-2">{profile?.first_name} {profile?.last_name}</h2>
                 <p className="text-gray-500 text-sm">Administrator Account</p>
+                <form action={updateAdminName} className="mt-4 flex flex-wrap items-end gap-3">
+                  <label className="text-xs font-semibold text-gray-600">
+                    First name
+                    <input name="first_name" defaultValue={profile?.first_name || ''} required maxLength={80} className="mt-1 block w-40 rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <label className="text-xs font-semibold text-gray-600">
+                    Last name
+                    <input name="last_name" defaultValue={profile?.last_name || ''} required maxLength={80} className="mt-1 block w-40 rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100" />
+                  </label>
+                  <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Save name
+                  </button>
+                </form>
               </div>
               <div className="bg-blue-100 p-4 rounded-full">
                 <User className="text-blue-600" size={32} />
