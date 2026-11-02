@@ -39,12 +39,15 @@ async function updateAdminName(formData: FormData) {
     throw new Error('Enter both a first and last name.');
   }
 
-  const { error } = await supabase
-    .from('profiles')
-    .update({ first_name: firstName, last_name: lastName })
-    .eq('id', user.id);
+  const { error } = await supabase.rpc('update_admin_profile_name', {
+    p_first_name: firstName,
+    p_last_name: lastName,
+  });
 
-  if (error) throw new Error('Unable to update the admin name. Please try again.');
+  if (error) {
+    console.error('Admin name update failed:', error.message);
+    throw new Error('Unable to update the admin name. Please try again.');
+  }
 
   revalidatePath('/dashboard/admin/profile');
 }
