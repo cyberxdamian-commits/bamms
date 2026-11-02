@@ -35,7 +35,9 @@ async function updateAdminName(formData: FormData) {
 
   const firstName = String(formData.get('first_name') ?? '').trim();
   const lastName = String(formData.get('last_name') ?? '').trim();
-  if (!firstName || !lastName) return;
+  if (!firstName || !lastName) {
+    throw new Error('Enter both a first and last name.');
+  }
 
   const { error } = await supabase
     .from('profiles')
