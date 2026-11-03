@@ -203,17 +203,65 @@ export async function sendVerificationCodeEmail(
     `It is valid for ${ttlMinutes} minutes. Never share this code with anyone.\n` +
     `If you didn't create a BAMMS account, ignore this email.`;
 
-  // Prefer Resend when configured so stale SMTP settings cannot override it.
+  return sendWithConfiguredProvider(email, subject, html, text);
+}
+
+/** Email a newly approved registrant using the same configured provider as verification codes. */
+export async function sendRegistrationApprovalEmail(
+  email: string,
+  firstName: string
+): Promise<SendResult> {
+  const name = firstName || 'there';
+  const loginUrl = `${getAppUrl()}/login`;
+  const subject = 'Your BAMMS account has been approved';
+  const text =
+    `Hi ${name}, your BAMMS account has been approved by the Super Admin. You can now sign in: ${loginUrl}`;
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:24px;background:#f4f4f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;">
+          <div style="background:#1A4480;color:#ffffff;padding:28px 24px;text-align:center;">
+            <h1 style="margin:0;font-size:22px;letter-spacing:1px;">BAMMS</h1>
+            <p style="margin:6px 0 0;font-size:13px;">Barangay Management &amp; Monitoring System</p>
+          </div>
+          <div style="padding:32px 28px;color:#333333;">
+            <p style="margin:0 0 12px;font-size:16px;">Hi ${escapeHtml(name)},</p>
+            <p style="font-size:14px;line-height:1.6;color:#555555;">
+              Your BAMMS account has been approved by the Super Admin. You can now sign in and access the staff dashboard.
+            </p>
+            <p style="text-align:center;margin:28px 0;">
+              <a href="${escapeHtml(loginUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;">Sign in to BAMMS</a>
+            </p>
+            <p style="font-size:12px;line-height:1.6;color:#777777;">
+              If you did not register for this account, please contact your barangay administrator.
+            </p>
+          </div>
+          <div style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:16px;text-align:center;font-size:12px;color:#999999;">
+            © 2026 BAMMS. All rights reserved.
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  return sendWithConfiguredProvider(email, subject, html, text);
+}
+
+async function sendWithConfiguredProvider(
+  email: string,
+  subject: string,
+  html: string,
+  text: string
+): Promise<SendResult> {
   if (process.env.RESEND_API_KEY) {
-    const resendResult = await sendViaResend(email, subject, html);
+    const resendResult = await sendViaResend(email, subject, html, text);
     if (resendResult.delivered || !isSmtpConfigured()) return resendResult;
 
     console.warn('Resend delivery failed; trying configured SMTP fallback.');
     return sendViaSmtp(email, subject, html, text);
   }
-  if (isSmtpConfigured()) {
-    return sendViaSmtp(email, subject, html, text);
-  }
+  if (isSmtpConfigured()) return sendViaSmtp(email, subject, html, text);
   return {
     success: false,
     delivered: false,
@@ -263,7 +311,7 @@ async function sendViaSmtp(
   }
 }
 
-async function sendViaResend(to: string, subject: string, html: string): Promise<SendResult> {
+async function sendViaResend(to: string, subject: string, html: string, text?: string): Promise<SendResult> {
   try {
     const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
     const response = await fetch('https://api.resend.com/emails', {
@@ -272,7 +320,7 @@ async function sendViaResend(to: string, subject: string, html: string): Promise
         'Content-Type': 'application/json',
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       },
-      body: JSON.stringify({ from: fromEmail, to, subject, html }),
+      body: JSON.stringify({ from: fromEmail, to, subject, html, ...(text ? { text } : {}) }),
     });
 
     if (!response.ok) {
