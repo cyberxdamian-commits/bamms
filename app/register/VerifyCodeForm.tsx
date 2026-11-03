@@ -179,7 +179,7 @@ export default function VerifyCodeForm({
       <div className="bg-white/10 backdrop-blur-md p-8 rounded-3xl shadow-2xl w-full max-w-md border border-white/20 text-center">
         <CheckCircle2 className="w-16 h-16 mx-auto text-green-400 mb-4" />
         <h2 className="text-2xl font-black text-white uppercase mb-2">Email Verified!</h2>
-        <p className="text-blue-100 text-sm mb-6">Signing you in and taking you to your dashboard…</p>
+        <p className="text-blue-100 text-sm mb-6">Email verified. Checking your account approval status…</p>
         <Loader2 className="animate-spin mx-auto text-blue-300" size={28} />
       </div>
     )
