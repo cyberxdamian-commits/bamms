@@ -5,6 +5,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
+import { assertApprovedUser } from '@/lib/auth/access';
 
 interface SyncPayload {
   table: string;
@@ -34,6 +35,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    try {
+      await assertApprovedUser();
+    } catch {
+      return NextResponse.json({ error: 'Account approval is required.' }, { status: 403 });
     }
 
     // Process the sync operation based on table and action
