@@ -3,12 +3,12 @@
 -- Existing accounts are marked approved so current staff keep access.
 
 ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'approved',
+  ADD COLUMN IF NOT EXISTS approval_status text,
   ADD COLUMN IF NOT EXISTS approval_reviewed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS approval_reviewed_at timestamptz;
 
 ALTER TABLE public.profiles
-  ALTER COLUMN approval_status SET DEFAULT 'approved';
+  ALTER COLUMN approval_status SET DEFAULT 'pending';
 UPDATE public.profiles
 SET approval_status = 'approved'
 WHERE approval_status IS NULL;
