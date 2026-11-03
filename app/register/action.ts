@@ -124,8 +124,7 @@ export async function signUp(formData: FormData) {
         return { success: false, error: `Profile creation failed: ${profileError.message}` }
       }
 
-      // New staff accounts are asked to pick their barangay position after verifying.
-      // (Best effort: if the position columns are not in the database yet, signing up still works.)
+      // New public registrations remain pending until a Super Admin approves them.
       // Email the code
       const emailResult = await sendVerificationCodeEmail(
         email.trim(),
