@@ -51,13 +51,19 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
   return null;
 }
 
-/** For server actions: throws (caught by the action's try/catch) when not allowed. */
-export async function assertAccess(section: Section): Promise<CurrentProfile> {
+/** Server-side guard shared by dashboard actions and routes. */
+export async function assertApprovedUser(): Promise<CurrentProfile> {
   const profile = await getCurrentProfile();
   if (!profile) throw new Error('Please sign in again.');
   if (profile.approval_status !== 'approved') {
     throw new Error('Your account is waiting for Super Admin approval.');
   }
+  return profile;
+}
+
+/** For server actions: throws (caught by the action's try/catch) when not allowed. */
+export async function assertAccess(section: Section): Promise<CurrentProfile> {
+  const profile = await assertApprovedUser();
   if (!canAccessSection(profile.role, profile.position, section)) {
     throw new Error('You do not have permission to do this.');
   }
