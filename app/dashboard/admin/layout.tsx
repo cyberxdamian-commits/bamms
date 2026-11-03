@@ -35,6 +35,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard/admin/attendance', label: 'Attendance Report', section: 'admin', Icon: ClipboardList, iconColor: 'text-blue-400' },
   { href: '/dashboard/admin/staff', label: 'Manage Staff', section: 'admin', Icon: Users, iconColor: 'text-emerald-400' },
+  { href: '/dashboard/admin/registrations', label: 'Account Approvals', section: 'admin', Icon: UserCheck, iconColor: 'text-amber-400' },
   { href: '/dashboard/admin/meetings', label: 'Barangay Meetings', section: 'meetings', Icon: Calendar, iconColor: 'text-purple-400' },
   { href: '/dashboard/admin/certifications', label: 'Certification Requests', section: 'certifications', Icon: FileCheck, iconColor: 'text-amber-400' },
   { href: '/dashboard/admin/activity', label: 'Activity Log', section: 'admin', Icon: History, iconColor: 'text-rose-400' },
@@ -59,7 +60,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const badges: Record<string, number> = {};
   if (isAdmin) {
     const supabase = await createClient();
-    const [meetingsWaiting, certificationsWaiting] = await Promise.all([
+    const [meetingsWaiting, certificationsWaiting, registrationsWaiting] = await Promise.all([
       supabase
         .from('meetings')
         .select('id', { count: 'exact', head: true })
@@ -68,9 +69,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         .from('certification_requests')
         .select('id', { count: 'exact', head: true })
         .in('status', ['pending', 'processing']),
+      supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'staff')
+        .eq('approval_status', 'pending'),
     ]);
     badges['/dashboard/admin/meetings'] = meetingsWaiting.count ?? 0;
     badges['/dashboard/admin/certifications'] = certificationsWaiting.count ?? 0;
+    badges['/dashboard/admin/registrations'] = registrationsWaiting.count ?? 0;
   }
 
   // Admins sign out to the admin portal; position holders to the regular sign-in
