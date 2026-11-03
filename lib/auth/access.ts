@@ -9,6 +9,7 @@ export interface CurrentProfile {
   last_name: string | null;
   role: string | null;
   position: string | null;
+  approval_status: string;
 }
 
 export function fullName(p: Pick<CurrentProfile, 'first_name' | 'last_name'>): string {
@@ -29,7 +30,7 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
 
   const full = await supabase
     .from('profiles')
-    .select('id, email, first_name, last_name, role, position')
+    .select('id, email, first_name, last_name, role, position, approval_status')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -40,11 +41,11 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
   if (full.error?.code === '42703') {
     const basic = await supabase
       .from('profiles')
-      .select('id, email, first_name, last_name, role')
+      .select('id, email, first_name, last_name, role, position')
       .eq('id', user.id)
       .maybeSingle();
     if (basic.data) {
-      return { ...basic.data, position: null };
+      return { ...basic.data, position: basic.data.position ?? null, approval_status: 'approved' };
     }
   }
   return null;
@@ -54,6 +55,9 @@ export async function getCurrentProfile(): Promise<CurrentProfile | null> {
 export async function assertAccess(section: Section): Promise<CurrentProfile> {
   const profile = await getCurrentProfile();
   if (!profile) throw new Error('Please sign in again.');
+  if (profile.approval_status !== 'approved') {
+    throw new Error('Your account is waiting for Super Admin approval.');
+  }
   if (!canAccessSection(profile.role, profile.position, section)) {
     throw new Error('You do not have permission to do this.');
   }
@@ -64,6 +68,7 @@ export async function assertAccess(section: Section): Promise<CurrentProfile> {
 export async function requireSection(section: Section): Promise<CurrentProfile> {
   const profile = await getCurrentProfile();
   if (!profile) redirect('/login');
+  if (profile.approval_status !== 'approved') redirect('/account-review');
   if (!canAccessSection(profile.role, profile.position, section)) {
     redirect(profile.role === 'admin' ? '/dashboard/admin' : '/dashboard');
   }
