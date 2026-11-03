@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import { signOut } from '@/app/login/action'
 import { createClient } from '@/lib/supabase/server'
-
 export const revalidate = 0
 
 export default async function AccountReviewPage() {
