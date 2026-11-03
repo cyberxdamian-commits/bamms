@@ -191,6 +191,22 @@ export async function resendVerificationCode(email: string): Promise<ResendResul
 
     const code = generateVerificationCode()
 
+    // Send first; a provider failure must leave the previously emailed code valid.
+    const emailResult = await sendVerificationCodeEmail(
+      profile.email,
+      profile.first_name,
+      code,
+      CODE_TTL_MINUTES
+    )
+
+    if (!emailResult.delivered) {
+      console.warn('Verification email not delivered:', emailResult.message)
+      return {
+        success: false,
+        error: 'We could not send the email right now. Please try again later or contact your administrator.',
+      }
+    }
+
     const { error: updateError } = await supabase
       .from('profiles')
       .update({
@@ -202,31 +218,14 @@ export async function resendVerificationCode(email: string): Promise<ResendResul
       .eq('id', profile.id)
 
     if (updateError) {
-      console.error('Resend update error:', updateError)
-      return { success: false, error: 'Could not generate a new code. Please try again.' }
+      console.error('Resend update error after email delivery:', updateError)
+      return {
+        success: false,
+        error: 'The new code was emailed, but could not be activated. Please contact your administrator.',
+      }
     }
 
-    const emailResult = await sendVerificationCodeEmail(
-      profile.email,
-      profile.first_name,
-      code,
-      CODE_TTL_MINUTES
-    )
-
-    if (emailResult.delivered) {
-      return { success: true, message: 'A new verification code has been sent to your email.' }
-    }
-
-    console.warn('Verification email not delivered:', emailResult.message)
-    // Free the cooldown so the user can retry once the problem is fixed
-    await supabase
-      .from('profiles')
-      .update({ email_verification_last_sent_at: null })
-      .eq('id', profile.id)
-    return {
-      success: false,
-      error: 'We could not send the email right now. Please try again later or contact your administrator.',
-    }
+    return { success: true, message: 'A new verification code has been sent to your email.' }
   } catch (error) {
     console.error('resendVerificationCode error:', error)
     return { success: false, error: 'An unexpected error occurred. Please try again.' }
