@@ -203,11 +203,16 @@ export async function sendVerificationCodeEmail(
     `It is valid for ${ttlMinutes} minutes. Never share this code with anyone.\n` +
     `If you didn't create a BAMMS account, ignore this email.`;
 
-  if (isSmtpConfigured()) {
+  // Prefer Resend when configured so stale SMTP settings cannot override it.
+  if (process.env.RESEND_API_KEY) {
+    const resendResult = await sendViaResend(email, subject, html);
+    if (resendResult.delivered || !isSmtpConfigured()) return resendResult;
+
+    console.warn('Resend delivery failed; trying configured SMTP fallback.');
     return sendViaSmtp(email, subject, html, text);
   }
-  if (process.env.RESEND_API_KEY) {
-    return sendViaResend(email, subject, html);
+  if (isSmtpConfigured()) {
+    return sendViaSmtp(email, subject, html, text);
   }
   return {
     success: false,
