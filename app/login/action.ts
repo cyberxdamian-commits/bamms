@@ -53,7 +53,7 @@ export async function login(formData: FormData) {
     // 2. Fetch profile to check role and email verification status
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('role, email_verified')
+      .select('role, email_verified, approval_status')
       .eq('id', authData.user.id)
       .single()
 
@@ -69,6 +69,12 @@ export async function login(formData: FormData) {
         needsVerification: true,
         email: email.trim()
       }
+    }
+
+    // Email verification is separate from account approval. Keep new registrants
+    // on the review page until a Super Admin approves their profile.
+    if (profile.approval_status !== 'approved') {
+      return { success: true, redirectUrl: '/account-review' }
     }
 
     // If database says 'admin' -> go to /dashboard/admin
