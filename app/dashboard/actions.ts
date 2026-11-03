@@ -3,9 +3,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { todayInAppTz } from '@/lib/utils/datetime'
+import { assertApprovedUser } from '@/lib/auth/access'
 
 export async function clockIn(userId: string, firstName: string) {
   try {
+    const actor = await assertApprovedUser()
+    if (actor.id !== userId) return { success: false, error: 'You can only update your own attendance.' }
     const supabase = await createClient()
     const todayStr = todayInAppTz()
 
@@ -48,6 +51,8 @@ export async function clockIn(userId: string, firstName: string) {
 
 export async function clockOut(userId: string, firstName: string, recordId?: string) {
   try {
+    const actor = await assertApprovedUser()
+    if (actor.id !== userId) return { success: false, error: 'You can only update your own attendance.' }
     const supabase = await createClient()
     const todayStr = todayInAppTz()
 
@@ -75,6 +80,7 @@ export async function clockOut(userId: string, firstName: string, recordId?: str
       .from('attendance')
       .update({ clock_out: new Date().toISOString() })
       .eq('id', targetRecordId)
+      .eq('profile_id', actor.id)
 
     if (error) {
       console.error('Clock out error:', error)
@@ -91,6 +97,8 @@ export async function clockOut(userId: string, firstName: string, recordId?: str
 
 export async function workFromHomeCheckIn(userId: string, firstName: string) {
   try {
+    const actor = await assertApprovedUser()
+    if (actor.id !== userId) return { success: false, error: 'You can only update your own attendance.' }
     const supabase = await createClient()
     const todayStr = todayInAppTz()
 
@@ -133,6 +141,8 @@ export async function workFromHomeCheckIn(userId: string, firstName: string) {
 
 export async function workFromHomeCheckOut(userId: string, firstName: string, recordId?: string) {
   try {
+    const actor = await assertApprovedUser()
+    if (actor.id !== userId) return { success: false, error: 'You can only update your own attendance.' }
     const supabase = await createClient()
     const todayStr = todayInAppTz()
 
@@ -160,6 +170,7 @@ export async function workFromHomeCheckOut(userId: string, firstName: string, re
       .from('attendance')
       .update({ clock_out: new Date().toISOString() })
       .eq('id', targetRecordId)
+      .eq('profile_id', actor.id)
 
     if (error) {
       console.error('WFH check-out error:', error)
