@@ -51,7 +51,21 @@ GRANT EXECUTE ON FUNCTION private.is_secretary()       TO authenticated;
 GRANT EXECUTE ON FUNCTION private.can_manage_records() TO authenticated;
 GRANT EXECUTE ON FUNCTION private.is_api_caller()      TO authenticated, anon;
 
--- 1) Profile guard: role, position and email_verified are administrator-only
+-- 1) Registration approval fields. Existing profiles stay active; new public registrations default to pending.
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS approval_status text,
+  ADD COLUMN IF NOT EXISTS approval_reviewed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS approval_reviewed_at timestamptz;
+
+ALTER TABLE public.profiles ALTER COLUMN approval_status SET DEFAULT 'pending';
+UPDATE public.profiles SET approval_status = 'approved' WHERE approval_status IS NULL;
+ALTER TABLE public.profiles ALTER COLUMN approval_status SET NOT NULL;
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_approval_status_check;
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_approval_status_check
+  CHECK (approval_status IN ('pending', 'approved', 'rejected'));
+
+-- Profile guard: role, position, verification, and approval are administrator-only
 CREATE OR REPLACE FUNCTION private.guard_profile_privileged_columns()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -70,6 +84,9 @@ BEGIN
     NEW.position_assigned_at    := NULL;
     NEW.position_prompt_pending := false;
     NEW.email_verified          := false;
+    NEW.approval_status         := 'pending';
+    NEW.approval_reviewed_by    := NULL;
+    NEW.approval_reviewed_at    := NULL;
     RETURN NEW;
   END IF;
 
@@ -78,8 +95,11 @@ BEGIN
      OR NEW.position_assigned_at    IS DISTINCT FROM OLD.position_assigned_at
      OR NEW.position_prompt_pending IS DISTINCT FROM OLD.position_prompt_pending
      OR NEW.email_verified          IS DISTINCT FROM OLD.email_verified
+     OR NEW.approval_status         IS DISTINCT FROM OLD.approval_status
+     OR NEW.approval_reviewed_by    IS DISTINCT FROM OLD.approval_reviewed_by
+     OR NEW.approval_reviewed_at    IS DISTINCT FROM OLD.approval_reviewed_at
   THEN
-    RAISE EXCEPTION 'Only an administrator can change role, position, or verification status'
+    RAISE EXCEPTION 'Only an administrator can change role, position, verification, or registration approval'
       USING ERRCODE = '42501';
   END IF;
 
