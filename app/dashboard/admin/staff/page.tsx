@@ -37,6 +37,7 @@ export default function StaffManagementPage() {
           .from('profiles')
           .select('id, first_name, last_name, email, unique_id_number, role, position')
           .eq('role', 'staff')
+          .eq('approval_status', 'approved')
           .order('first_name', { ascending: true })
 
         if (fetchError) {
