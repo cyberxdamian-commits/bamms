@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { signOut } from '@/app/login/action'
 import { createClient } from '@/lib/supabase/server'
+import { UserRoundX } from 'lucide-react'
 export const revalidate = 0
 
 export default async function AccountReviewPage() {
@@ -52,4 +53,3 @@ function UserRoundXIcon() {
   return <UserRoundX size={25} aria-hidden="true" />
 }
 
-import { UserRoundX } from 'lucide-react'
