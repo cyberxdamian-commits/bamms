@@ -193,7 +193,9 @@ export default function VerifyCodeForm({
       </div>
 
       <h2 className="text-2xl font-black text-white uppercase mb-3">Enter Verification Code</h2>
-      <p className="text-blue-100 text-sm">A 6-digit code has been sent to</p>
+      <p className="text-blue-100 text-sm">
+        {emailSent ? 'A 6-digit code has been sent to' : 'No verification code was sent to'}
+      </p>
       <p className="text-blue-200 font-bold mb-6 break-all">{maskEmail(email)}</p>
 
       {error && (
