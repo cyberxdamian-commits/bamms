@@ -19,6 +19,7 @@ async function createAdminClient() {
 async function assertSelfOrAdmin(staffId: string) {
   const caller = await getCurrentProfile()
   if (!caller) throw new Error('Please sign in again.')
+  if (caller.approval_status !== 'approved') throw new Error('Your account is waiting for Super Admin approval.')
   if (caller.role !== 'admin' && caller.id !== staffId) {
     throw new Error('You can only access your own leave requests.')
   }
