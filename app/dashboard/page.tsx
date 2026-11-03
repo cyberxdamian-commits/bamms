@@ -25,6 +25,9 @@ export default async function DashboardPage() {
     .eq('id', user.id)
     .single();
 
+  // Unapproved accounts must never reach staff dashboard data.
+  if (profile?.approval_status !== 'approved') redirect('/account-review');
+
   // Verify user is not admin (admins should use /dashboard/admin)
   if (profile?.role === 'admin') {
     redirect('/dashboard/admin');
