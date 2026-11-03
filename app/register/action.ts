@@ -101,6 +101,9 @@ export async function signUp(formData: FormData) {
           last_name,
           unique_id_number: unique_id_number,
           role: userRole,
+          approval_status: 'pending',
+          approval_reviewed_by: null,
+          approval_reviewed_at: null,
           email_verified: false, // Set email as not verified initially
           email_verification_code_hash: codeHash,
           email_verification_code_expires_at: getCodeExpirationTime().toISOString(),
