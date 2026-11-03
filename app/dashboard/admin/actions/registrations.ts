@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { revalidatePath } from 'next/cache'
 import { assertAccess } from '@/lib/auth/access'
 import { logActivity } from '@/lib/audit'
+import { sendRegistrationApprovalEmail } from '@/lib/email/emailService'
 
 type Decision = 'approved' | 'rejected'
 
@@ -43,7 +44,7 @@ export async function reviewRegistration(userId: string, decision: Decision) {
   const supabase = createAdminClient()
   const { data: target, error: lookupError } = await supabase
     .from('profiles')
-    .select('id, role, approval_status, email_verified, first_name, last_name')
+    .select('id, role, approval_status, email_verified, first_name, last_name, email')
     .eq('id', userId)
     .maybeSingle()
 
@@ -72,6 +73,19 @@ export async function reviewRegistration(userId: string, decision: Decision) {
   }
 
   const accountName = [target.first_name, target.last_name].filter(Boolean).join(' ') || 'a registrant'
+
+  if (decision === 'approved') {
+    try {
+      const emailResult = await sendRegistrationApprovalEmail(target.email, target.first_name || '')
+      if (!emailResult.delivered) {
+        console.error('Account approval email was not delivered:', emailResult.message)
+      }
+    } catch (emailError) {
+      // The approval decision is already saved; a mail outage must not undo it.
+      console.error('Account approval email failed:', emailError)
+    }
+  }
+
   await logActivity({
     actor,
     action: decision === 'approved' ? 'registration.approved' : 'registration.rejected',
