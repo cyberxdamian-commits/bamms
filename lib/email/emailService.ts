@@ -187,7 +187,7 @@ function isSmtpConfigured(): boolean {
 
 /**
  * Send the 6-digit verification code.
- * Provider order: SMTP (e.g. Gmail) if SMTP_* variables are set, otherwise Resend.
+ * Provider order: Resend first when configured, with SMTP as a fallback.
  * `delivered` is true ONLY when the provider accepted the message.
  */
 export async function sendVerificationCodeEmail(
