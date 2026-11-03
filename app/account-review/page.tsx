@@ -33,7 +33,7 @@ export default async function AccountReviewPage() {
         <p className="mt-3 text-sm leading-6 text-gray-600">
           {rejected
             ? 'A Super Admin did not approve this account. Please contact the barangay administrator if you believe this is a mistake.'
-            : `Thanks${profile.first_name ? `, ${profile.first_name}` : ''}. Your email is verified, and your account is waiting for Super Admin review. You can use the staff dashboard after approval.`}
+            : `Thanks${profile.first_name ? `, ${profile.first_name}` : ''}. Your email is verified, and your account is waiting for Super Admin review. Please contact your barangay Super Admin if you have questions. You can sign in to the staff dashboard after approval.`}
         </p>
         <form action={signOut} className="mt-7">
           <button type="submit" className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
