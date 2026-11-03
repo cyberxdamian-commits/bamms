@@ -21,10 +21,6 @@ ALTER TABLE public.profiles
   ADD CONSTRAINT profiles_approval_status_check
   CHECK (approval_status IN ('pending', 'approved', 'rejected'));
 
-CREATE INDEX IF NOT EXISTS idx_profiles_pending_approval
-  ON public.profiles (created_at)
-  WHERE role = 'staff' AND approval_status = 'pending';
-
 CREATE SCHEMA IF NOT EXISTS private;
 
 CREATE OR REPLACE FUNCTION private.is_api_caller()
