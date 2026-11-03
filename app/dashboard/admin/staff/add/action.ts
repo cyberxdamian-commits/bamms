@@ -57,6 +57,7 @@ export async function addStaffMember(formData: FormData) {
         email: email.trim(),
         unique_id_number: uniqueId,
         role,
+        approval_status: 'approved',
         email_verified: false,
         email_verification_token: verificationToken,
         email_verification_token_expires_at: tokenExpiresAt.toISOString()
