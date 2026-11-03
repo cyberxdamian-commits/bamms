@@ -1,11 +1,19 @@
 -- Require Super Admin approval before newly registered staff can use BAMMS.
--- Run this script in Supabase SQL Editor BEFORE deploying the matching application code.
+-- Run after the existing profile/position SQL scripts and BEFORE deploying the matching app code.
 -- Existing accounts are marked approved so current staff keep access.
 
 ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'approved',
   ADD COLUMN IF NOT EXISTS approval_reviewed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS approval_reviewed_at timestamptz;
+
+ALTER TABLE public.profiles
+  ALTER COLUMN approval_status SET DEFAULT 'approved';
+UPDATE public.profiles
+SET approval_status = 'approved'
+WHERE approval_status IS NULL;
+ALTER TABLE public.profiles
+  ALTER COLUMN approval_status SET NOT NULL;
 
 ALTER TABLE public.profiles
   DROP CONSTRAINT IF EXISTS profiles_approval_status_check;
