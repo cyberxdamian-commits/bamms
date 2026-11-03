@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   Users,
+  UserCheck,
   ClipboardList,
   LogOut,
   LayoutDashboard,
@@ -46,6 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   // Not signed in -> admin sign-in
   if (!profile) redirect('/login?role=admin');
+  if (profile.approval_status !== 'approved') redirect('/account-review');
 
   const isAdmin = profile.role === 'admin';
   const visibleItems = NAV_ITEMS.filter((item) =>
