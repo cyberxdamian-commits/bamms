@@ -38,8 +38,7 @@ export default async function RegistrationApprovalsPage() {
                   </h3>
                   <p className="break-all text-sm text-gray-600">{account.email}</p>
                   <p className="mt-1 text-xs text-gray-500">
-                    ID: {account.unique_id_number || 'Not assigned'} · Registered{' '}
-                    {new Date(account.created_at).toLocaleDateString()}
+                    ID: {account.unique_id_number || 'Not assigned'}
                   </p>
                   <p className={`mt-2 text-xs font-semibold ${account.email_verified ? 'text-emerald-700' : 'text-amber-700'}`}>
                     {account.email_verified ? 'Email verified' : 'Waiting for email verification'}
