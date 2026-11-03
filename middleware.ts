@@ -4,7 +4,7 @@ import { canAccessPath } from '@/lib/positions'
 
 export async function updateSession(request: NextRequest) {
   // Public routes that don't need authentication
-  const publicRoutes = ['/', '/login', '/register', '/verify-email', '/verify-code', '/about', '/kiosk']
+  const publicRoutes = ['/', '/login', '/register', '/verify-email', '/verify-code', '/about', '/kiosk', '/account-review']
   const pathname = request.nextUrl.pathname
 
   // Skip auth check for public routes
@@ -71,17 +71,25 @@ export async function updateSession(request: NextRequest) {
           // (If the position column does not exist yet, fall back to the role alone.)
           const profileResult = await supabase
             .from('profiles')
-            .select('role, position')
+            .select('role, position, approval_status')
             .eq('id', user.id)
             .maybeSingle()
           let profile = profileResult.data
           if (profileResult.error?.code === '42703') {
+            // Compatibility for databases before the approval migration.
             const fallback = await supabase
               .from('profiles')
-              .select('role')
+              .select('role, position')
               .eq('id', user.id)
               .maybeSingle()
-            profile = fallback.data ? { ...fallback.data, position: null } : null
+            profile = fallback.data ? { ...fallback.data, approval_status: 'approved' } : null
+          }
+
+          if (profile && profile.approval_status !== 'approved') {
+            const url = request.nextUrl.clone()
+            url.pathname = '/account-review'
+            url.searchParams.set('status', profile.approval_status || 'pending')
+            return NextResponse.redirect(url)
           }
 
           // Admin-area pages: admins open everything; a position holder only the sections
