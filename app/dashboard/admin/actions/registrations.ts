@@ -22,10 +22,10 @@ export async function getPendingRegistrationRequests() {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, first_name, last_name, email, unique_id_number, email_verified, created_at')
+    .select('id, first_name, last_name, email, unique_id_number, email_verified')
     .eq('role', 'staff')
     .eq('approval_status', 'pending')
-    .order('created_at', { ascending: true })
+    .order('first_name', { ascending: true })
 
   if (error) {
     console.error('Pending registration query failed:', error.message)
