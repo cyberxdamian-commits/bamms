@@ -18,6 +18,7 @@ import { getCurrentProfile, fullName } from '@/lib/auth/access';
 import { canAccessSection, positionLabel, type Section } from '@/lib/positions';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { AdminMobileNav } from './AdminMobileNav';
 
 export const revalidate = 0;
 
@@ -78,9 +79,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const homeHref = isAdmin ? '/dashboard/admin' : '/dashboard';
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen min-w-0 flex-col overflow-x-clip bg-slate-50 md:flex-row">
+      <AdminMobileNav
+        homeHref={homeHref}
+        items={mobileItems}
+        badges={badges}
+        isAdmin={isAdmin}
+        identityLabel={isAdmin ? 'Super Admin' : positionLabel(profile.position) || 'Staff'}
+        identityName={fullName(profile)}
+        logoutAction={logoutAction}
+      />
       {/* Sidebar */}
-      <aside className="w-64 bg-gradient-to-br from-[#1A4480] via-[#1a3a60] to-[#0f2344] text-white flex flex-col p-6 shadow-xl sticky top-0 h-screen">
+      <aside className="hidden w-64 shrink-0 bg-gradient-to-br from-[#1A4480] via-[#1a3a60] to-[#0f2344] text-white flex-col p-6 shadow-xl sticky top-0 h-screen md:flex">
 
         {/* Navigation Section */}
         <div className="flex-1 overflow-y-auto">
