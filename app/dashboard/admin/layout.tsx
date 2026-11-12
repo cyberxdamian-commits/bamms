@@ -51,6 +51,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const visibleItems = NAV_ITEMS.filter((item) =>
     canAccessSection(profile.role, profile.position, item.section)
   );
+  const mobileItems = visibleItems.map((item) => ({
+    href: item.href,
+    label: item.label,
+    iconColor: item.iconColor,
+    icon: item.href.endsWith('/attendance') ? 'attendance' as const
+      : item.href.endsWith('/staff') ? 'staff' as const
+      : item.href.endsWith('/meetings') ? 'meetings' as const
+      : item.href.endsWith('/certifications') ? 'certifications' as const
+      : 'activity' as const,
+  }));
 
   // A signed-in person with nothing to open here belongs on the staff dashboard
   if (visibleItems.length === 0) redirect('/dashboard');
@@ -177,8 +187,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 p-8 overflow-y-auto">
-        <div className="max-w-7xl mx-auto">
+      <main className="w-full min-w-0 flex-1 p-3 sm:p-4 md:p-8 overflow-y-auto">
+        <div className="mx-auto min-w-0 max-w-7xl">
           {children}
         </div>
       </main>
