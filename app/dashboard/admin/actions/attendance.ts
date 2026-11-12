@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server';
+import { todayInAppTz } from '@/lib/utils/datetime';
 
 // Interfaces for Type Safety
 interface RawAttendance {
@@ -95,4 +96,29 @@ export async function getAttendanceReport(selectedDate?: string): Promise<Attend
       }
     };
   });
+}
+
+
+export interface TodayAttendanceSummary {
+  date: string;
+  present: number;
+  clockedIn: number;
+}
+
+export async function getTodayAttendanceSummary(): Promise<TodayAttendanceSummary> {
+  const date = todayInAppTz();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select('id, clock_out')
+    .eq('date', date);
+
+  if (error) throw new Error(error.message);
+
+  const rows = data ?? [];
+  return {
+    date,
+    present: rows.length,
+    clockedIn: rows.filter((row) => row.clock_out === null).length,
+  };
 }
