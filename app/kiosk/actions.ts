@@ -4,8 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 import { todayInAppTz } from '@/lib/utils/datetime'
 
 type KioskResponse = 
-  | { success: true; message: string; type: 'in' | 'out' }
-  | { success: false; error: string; message?: never; type?: never };
+  | { success: true; message: string; type: 'in' | 'out'; recordedAt: string }
+  | { success: false; error: string; message?: never; type?: never; recordedAt?: never };
 
 // Create admin client with service role key for kiosk operations
 function getAdminClient() {
@@ -39,7 +39,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('id, first_name')
-      .eq('unique_id_number', idNumber)
+      .eq('unique_id_number', idNumber.trim())
       .single()
 
     if (profileError || !profile) {
@@ -56,12 +56,10 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
       .maybeSingle()
 
     if (openRecord) {
-      // Found a check-in for today -> Now Clock Out
       return await clockOut(profile.id, profile.first_name, openRecord.id)
-    } else {
-      // No check-in for today found -> Now Clock In
-      return await clockIn(profile.id, profile.first_name)
     }
+
+    return await clockIn(profile.id, profile.first_name)
   } catch (error) {
     console.error('Kiosk action error:', error)
     const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred"
@@ -76,6 +74,7 @@ export async function clockIn(userId: string, firstName: string): Promise<KioskR
   try {
     const supabase = getAdminClient()
     const today = todayInAppTz()
+    const recordedAt = new Date().toISOString()
     
     const { error } = await supabase
       .from('attendance')
@@ -83,7 +82,7 @@ export async function clockIn(userId: string, firstName: string): Promise<KioskR
         profile_id: userId,
         date: today,
         status: 'present',
-        check_in: new Date().toISOString()
+        check_in: recordedAt
       })
 
     if (error) {
@@ -97,7 +96,8 @@ export async function clockIn(userId: string, firstName: string): Promise<KioskR
     return {
       success: true,
       message: `Welcome ${firstName}! Clocked In successfully.`,
-      type: 'in'
+      type: 'in',
+      recordedAt,
     }
   } catch (error) {
     console.error('Clock in error:', error)
@@ -108,10 +108,11 @@ export async function clockIn(userId: string, firstName: string): Promise<KioskR
 export async function clockOut(userId: string, firstName: string, attendanceId: string): Promise<KioskResponse> {
   try {
     const supabase = getAdminClient()
+    const recordedAt = new Date().toISOString()
     
     const { error } = await supabase
       .from('attendance')
-      .update({ clock_out: new Date().toISOString() })
+      .update({ clock_out: recordedAt })
       .eq('id', attendanceId)
 
     if (error) {
@@ -122,7 +123,8 @@ export async function clockOut(userId: string, firstName: string, attendanceId: 
     return {
       success: true,
       message: `Goodbye ${firstName}! Clocked Out successfully.`,
-      type: 'out'
+      type: 'out',
+      recordedAt,
     }
   } catch (error) {
     console.error('Clock out error:', error)
