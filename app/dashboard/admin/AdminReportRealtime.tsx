@@ -1,42 +1,64 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAttendanceUpdates } from '@/lib/realtime/hooks'
 
 interface AdminReportRealtimeProps {
   children: React.ReactNode
 }
 
+interface AttendanceToast {
+  id: number
+  message: string
+}
+
 /**
- * Client component that wraps admin report page and adds real-time updates
- * Automatically refetches report data when attendance changes
+ * Refresh the server rendered attendance data when a kiosk write arrives.
+ * router.refresh() keeps the current document and its client state mounted.
  */
 export function AdminReportRealtime({ children }: AdminReportRealtimeProps) {
-  const [refreshTrigger, setRefreshTrigger] = useState(0)
+  const router = useRouter()
+  const [toast, setToast] = useState<AttendanceToast | null>(null)
 
-  // Listen to all attendance changes
   useAttendanceUpdates(
     (record) => {
-      console.log('[AdminReport] Attendance updated:', record)
-      setRefreshTrigger((prev) => prev + 1)
+      setToast({
+        id: Date.now(),
+        message: record.clock_out
+          ? 'A staff member clocked out. Attendance report updated.'
+          : 'A staff member attendance record was updated.',
+      })
+      router.refresh()
     },
-    (record) => {
-      console.log('[AdminReport] New attendance record:', record)
-      setRefreshTrigger((prev) => prev + 1)
+    () => {
+      setToast({
+        id: Date.now(),
+        message: 'A staff member clocked in. Attendance report updated.',
+      })
+      router.refresh()
     }
   )
 
-  // Trigger page refresh when data changes
   useEffect(() => {
-    if (refreshTrigger > 0) {
-      const timer = setTimeout(() => {
-        console.log('[AdminReport] Refreshing page due to attendance changes...')
-        window.location.reload()
-      }, 1500) // Wait 1.5 seconds before refresh to batch multiple updates
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
-      return () => clearTimeout(timer)
-    }
-  }, [refreshTrigger])
-
-  return <>{children}</>
+  return (
+    <>
+      {children}
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 top-4 z-50 max-w-sm rounded-xl bg-[#1A4480] px-5 py-4 text-sm font-semibold text-white shadow-xl"
+        >
+          {toast.message}
+        </div>
+      )}
+    </>
+  )
 }
