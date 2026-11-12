@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { createClient } from '@supabase/supabase-js'
 import { todayInAppTz } from '@/lib/utils/datetime'
 
@@ -50,7 +49,7 @@ export async function handleKioskAction(idNumber: string): Promise<KioskResponse
     // 2. Look for an open session (NULL clock_out) for TODAY only
     const { data: openRecord } = await supabase
       .from('attendance')
-      .select('*')
+      .select('id')
       .eq('profile_id', profile.id)
       .eq('date', todayStr)
       .is('clock_out', null)
@@ -95,7 +94,6 @@ export async function clockIn(userId: string, firstName: string): Promise<KioskR
       return { success: false, error: `Database error during Clock In. [${error.code || 'unknown'}]` }
     }
     
-    revalidatePath('/kiosk')
     return {
       success: true,
       message: `Welcome ${firstName}! Clocked In successfully.`,
@@ -121,7 +119,6 @@ export async function clockOut(userId: string, firstName: string, attendanceId: 
       return { success: false, error: "Database error during Clock Out." }
     }
     
-    revalidatePath('/kiosk')
     return {
       success: true,
       message: `Goodbye ${firstName}! Clocked Out successfully.`,
