@@ -1,59 +1,125 @@
 'use client';
 
-import { User, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  ArrowRight,
+  Building2,
+  ShieldCheck,
+  UserRound,
+  UserRoundPlus,
+} from 'lucide-react';
 import Link from 'next/link';
+
+const accessOptions = [
+  {
+    title: 'Staff sign in',
+    description: 'Record attendance and manage leave requests.',
+    href: '/login?role=staff',
+    icon: UserRound,
+  },
+  {
+    title: 'Administrator sign in',
+    description: 'Manage staff, reports, meetings, and approvals.',
+    href: '/login?role=admin',
+    icon: ShieldCheck,
+  },
+  {
+    title: 'Create a staff account',
+    description: 'Register to access your barangay staff portal.',
+    href: '/register',
+    icon: UserRoundPlus,
+  },
+];
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#1A4480] via-[#1a3a60] to-[#0f2344] flex flex-col items-center justify-center p-4 text-white font-sans">
-      
-      <div className="bg-white/10 backdrop-blur-md px-8 py-12 rounded-3xl shadow-2xl border border-white/20 w-full max-w-2xl text-center">
-        
-        <h1 className="text-4xl font-black mb-2 uppercase tracking-tight">Barangay Portal</h1>
-        <p className="text-blue-200 mb-12 text-sm font-medium">Select your access point</p>
+    <main className="min-h-screen bg-slate-50 text-slate-950">
+      <div className="mx-auto flex min-h-screen w-full max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-12">
+        <header className="flex items-center gap-3 border-b border-slate-200 pb-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-900 text-white">
+            <Building2 aria-hidden="true" size={21} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold tracking-wide text-slate-950">
+              BAMMS
+            </p>
+            <p className="text-xs text-slate-600">
+              Barangay Management and Monitoring System
+            </p>
+          </div>
+        </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Staff Login */}
-          <Link href="/login?role=staff" className="group">
-            <div className="bg-[#1A4480] border-2 border-blue-400/30 hover:border-emerald-500 rounded-2xl p-8 transition-all hover:shadow-lg hover:shadow-emerald-500/20 cursor-pointer">
-              <div className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4 bg-emerald-600 group-hover:bg-emerald-500 transition-colors">
-                <User size={28} />
-              </div>
-              <h2 className="text-lg font-bold mb-2">Staff</h2>
-              <p className="text-slate-400 text-xs">Staff portal login</p>
+        <div className="grid flex-1 content-center gap-12 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.85fr)] lg:gap-20 lg:py-20">
+          <section className="max-w-2xl self-center">
+            <p className="mb-4 text-sm font-semibold uppercase tracking-[0.16em] text-blue-800">
+              Barangay services
+            </p>
+            <h1 className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl">
+              Attendance and staff services in one place.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-700">
+              Use the staff portal to record attendance and manage leave.
+              Administrators can manage staff, review reports, and handle
+              barangay requests.
+            </p>
+            <div className="mt-10 border-l-2 border-blue-800 pl-4">
+              <p className="text-sm font-semibold text-slate-900">
+                Built for barangay offices
+              </p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">
+                Access is based on your account and assigned role.
+              </p>
             </div>
-          </Link>
+          </section>
 
-          {/* Admin Login */}
-          <Link href="/login?role=admin" className="group">
-            <div className="bg-[#1A4480] border-2 border-blue-400/30 hover:border-blue-300 rounded-2xl p-8 transition-all hover:shadow-lg hover:shadow-blue-300/20 cursor-pointer">
-              <div className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4 bg-blue-700 group-hover:bg-blue-600 transition-colors">
-                <ShieldCheck size={28} />
-              </div>
-              <h2 className="text-lg font-bold mb-2">Admin</h2>
-              <p className="text-slate-400 text-xs">Admin dashboard</p>
+          <section
+            aria-labelledby="portal-options"
+            className="w-full max-w-xl self-center lg:justify-self-end"
+          >
+            <div className="mb-5">
+              <h2
+                id="portal-options"
+                className="text-xl font-semibold tracking-tight text-slate-950"
+              >
+                Choose a portal
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Select the option that matches your account.
+              </p>
             </div>
-          </Link>
 
-          {/* Register */}
-          <Link href="/register" className="group">
-            <div className="bg-[#1A4480] border-2 border-blue-400/30 hover:border-purple-500 rounded-2xl p-8 transition-all hover:shadow-lg hover:shadow-purple-500/20 cursor-pointer">
-              <div className="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-4 bg-purple-600 group-hover:bg-purple-500 transition-colors">
-                <UserPlus size={28} />
-              </div>
-              <h2 className="text-lg font-bold mb-2">Register</h2>
-              <p className="text-slate-400 text-xs">Create new account</p>
+            <div className="space-y-3">
+              {accessOptions.map(({ title, description, href, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="group flex items-center gap-4 border border-slate-200 bg-white p-5 transition-colors hover:border-blue-800 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-800 focus-visible:ring-offset-2"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center bg-slate-100 text-blue-900 group-hover:bg-blue-100">
+                    <Icon aria-hidden="true" size={21} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-slate-950">
+                      {title}
+                    </span>
+                    <span className="mt-1 block text-sm leading-5 text-slate-600">
+                      {description}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-1 group-hover:text-blue-900"
+                    size={19}
+                  />
+                </Link>
+              ))}
             </div>
-          </Link>
-
+          </section>
         </div>
 
+        <footer className="border-t border-slate-200 pt-4 text-sm text-slate-600">
+          Barangay Management and Monitoring System
+        </footer>
       </div>
-      
-      <p className="mt-8 text-blue-300 text-[11px] font-mono uppercase tracking-[0.3em]">
-        Barangay Management System v2.0
-      </p>
-    </div>
+    </main>
   );
 }
