@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { updateMeeting, deleteMeeting } from './action';
 import { Trash2, Eye, AlertCircle } from 'lucide-react';
 import { ApprovalBadge, ReviewButtons } from './MeetingApproval';
+import { todayInAppTz } from '@/lib/utils/datetime';
 
 interface Meeting {
   id: string;
@@ -18,11 +19,46 @@ interface Meeting {
   review_note?: string | null;
 }
 
+type MeetingPeriod = 'weekly' | 'monthly' | 'yearly';
+
 const statusColors: Record<string, { bg: string; text: string; badge: string }> = {
   Scheduled: { bg: 'bg-blue-50', text: 'text-blue-600', badge: 'bg-blue-100' },
   Completed: { bg: 'bg-green-50', text: 'text-green-600', badge: 'bg-green-100' },
   Cancelled: { bg: 'bg-red-50', text: 'text-red-600', badge: 'bg-red-100' },
 };
+
+function getCurrentPeriodRange(period: MeetingPeriod) {
+  const [year, month, day] = todayInAppTz().split('-').map(Number);
+  const today = new Date(Date.UTC(year, month - 1, day));
+
+  if (period === 'weekly') {
+    const mondayOffset = (today.getUTCDay() + 6) % 7;
+    const start = new Date(today);
+    start.setUTCDate(today.getUTCDate() - mondayOffset);
+    const end = new Date(start);
+    end.setUTCDate(start.getUTCDate() + 6);
+
+    return {
+      start: start.toISOString().slice(0, 10),
+      end: end.toISOString().slice(0, 10),
+    };
+  }
+
+  if (period === 'monthly') {
+    const start = new Date(Date.UTC(year, month - 1, 1));
+    const end = new Date(Date.UTC(year, month, 0));
+
+    return {
+      start: start.toISOString().slice(0, 10),
+      end: end.toISOString().slice(0, 10),
+    };
+  }
+
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`,
+  };
+}
 
 export default function UpcomingMeetingsTable({
   meetings,
@@ -37,11 +73,18 @@ export default function UpcomingMeetingsTable({
 }) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [period, setPeriod] = useState<MeetingPeriod>('monthly');
   const [localMeetings, setLocalMeetings] = useState<Meeting[]>(meetings);
 
   useEffect(() => {
     setLocalMeetings(meetings);
   }, [meetings]);
+
+  const range = getCurrentPeriodRange(period);
+  const filteredMeetings = localMeetings.filter((meeting) => {
+    const meetingDate = meeting.date.slice(0, 10);
+    return meetingDate >= range.start && meetingDate <= range.end;
+  });
 
   const handleStatusChange = async (id: string, newStatus: string) => {
     setError(null);
@@ -78,17 +121,17 @@ export default function UpcomingMeetingsTable({
         console.log('Deleting meeting:', id);
         const result = await deleteMeeting(id);
         console.log('Delete result:', result);
-        
+
         if (result.success) {
           console.log('Delete successful');
           setDeleting(null);
-          
+
           // Immediately remove from local state for instant UI feedback
-          setLocalMeetings(prev => prev.filter(m => m.id !== id));
-          
+          setLocalMeetings((prev) => prev.filter((m) => m.id !== id));
+
           // Wait a moment for the server to process
-          await new Promise(resolve => setTimeout(resolve, 500));
-          
+          await new Promise((resolve) => setTimeout(resolve, 500));
+
           // Force refresh the data from server
           console.log('Calling onRefresh...');
           onRefresh();
@@ -126,6 +169,26 @@ export default function UpcomingMeetingsTable({
           </button>
         </div>
       )}
+      <div className="flex flex-col gap-3 border-b border-gray-200 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-gray-900">Filter by period</p>
+          <p className="mt-1 text-xs text-gray-500">
+            Show meetings in the current week, month, or year.
+          </p>
+        </div>
+        <label className="flex items-center gap-3 text-sm font-medium text-gray-700">
+          <span>Period</span>
+          <select
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as MeetingPeriod)}
+            className="border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-100"
+          >
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </label>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50 border-b border-gray-200">
@@ -139,8 +202,8 @@ export default function UpcomingMeetingsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {localMeetings.length > 0 ? (
-              localMeetings.map((meeting) => (
+            {filteredMeetings.length > 0 ? (
+              filteredMeetings.map((meeting) => (
                 <tr key={meeting.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4">
                     <p className="font-bold text-gray-900">{meeting.title}</p>
@@ -207,8 +270,8 @@ export default function UpcomingMeetingsTable({
               ))
             ) : (
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-gray-400 italic">
-                  No meetings scheduled yet
+                <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
+                  No meetings found for this period.
                 </td>
               </tr>
             )}
